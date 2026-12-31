@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Google Drive 이미지 변환 &amp; 업스케일 스튜디오</title>
+  <title>Google Drive 이미지 변환 · 업스케일 · 누끼 스튜디오</title>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
@@ -19,6 +19,8 @@
       --accent: #6366f1;
       --accent-hover: #4f46e5;
       --accent-soft: rgba(99, 102, 241, 0.14);
+      --purple: #a855f7;
+      --purple-soft: rgba(168, 85, 247, 0.15);
       --sky: #38bdf8;
       --green: #10b981;
       --green-soft: rgba(16, 185, 129, 0.14);
@@ -107,11 +109,11 @@
     .badge.warn .dot { background: var(--amber); }
 
     .container {
-      max-width: 1440px;
+      max-width: 1460px;
       margin: 0 auto;
       padding: 20px;
       display: grid;
-      grid-template-columns: 380px 1fr;
+      grid-template-columns: 396px 1fr;
       gap: 20px;
       align-items: start;
     }
@@ -221,6 +223,61 @@
       padding: 2px;
     }
 
+    /* Switch Toggle */
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+    .switch-row.active {
+      border-color: rgba(168, 85, 247, 0.55);
+      background: rgba(168, 85, 247, 0.08);
+    }
+    .switch-title { font-size: 13px; font-weight: 700; color: var(--text-main); }
+    .switch-desc { font-size: 11.5px; color: var(--text-sub); margin-top: 1px; }
+    .switch {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch-slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: #2b354b;
+      transition: background 0.18s;
+    }
+    .switch-slider::before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.18s;
+    }
+    .switch input:checked + .switch-slider { background: var(--purple); }
+    .switch input:checked + .switch-slider::before { transform: translateX(18px); }
+
+    .sub-box {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(15, 22, 36, 0.72);
+      border: 1px solid var(--border);
+    }
+
     .checkbox-row {
       display: flex;
       align-items: center;
@@ -235,6 +292,7 @@
 
     .row { display: flex; gap: 8px; align-items: center; }
     .row-wrap { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 
@@ -295,6 +353,11 @@
       border-color: var(--accent);
       color: #e0e7ff;
     }
+    .pill-btn.active-purple {
+      background: var(--purple-soft);
+      border-color: var(--purple);
+      color: #e9d5ff;
+    }
 
     .swatch { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border); cursor: pointer; }
     .swatch.active { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -318,6 +381,20 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .ai-status-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: rgba(99, 102, 241, 0.08);
+      border: 1px solid rgba(99, 102, 241, 0.25);
+      font-size: 11.5px;
+      color: #c7d2fe;
+      margin-top: 8px;
     }
 
     .breadcrumb {
@@ -444,6 +521,20 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .active-ops-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(168, 85, 247, 0.08);
+      border: 1px solid rgba(168, 85, 247, 0.25);
+      font-size: 12px;
+      color: #e9d5ff;
+    }
+
     .stats-row {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -481,22 +572,13 @@
       .job-card { grid-template-columns: 24px 52px 1fr; }
       .job-actions { grid-column: 1 / -1; justify-content: flex-end; }
     }
-    .job-check-wrap {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .job-upload-cb {
-      width: 18px;
-      height: 18px;
-      accent-color: var(--green);
-      cursor: pointer;
-    }
+    .job-check-wrap { display: flex; align-items: center; justify-content: center; }
+    .job-upload-cb { width: 18px; height: 18px; accent-color: var(--green); cursor: pointer; }
     .job-thumb {
       width: 64px;
       height: 64px;
       border-radius: 8px;
-      background: var(--bg-elevated);
+      background: repeating-conic-gradient(#1f293d 0% 25%, #141c2c 0% 50%) 50% / 12px 12px;
       border: 1px solid var(--border);
       overflow: hidden;
       display: grid;
@@ -527,6 +609,7 @@
     .tag-stale { background: var(--amber-soft); color: #fcd34d; }
     .tag-err { background: var(--red-soft); color: #fca5a5; }
     .tag-work { background: var(--accent-soft); color: #a5b4fc; }
+    .tag-purple { background: var(--purple-soft); color: #d8b4fe; }
     .tag-selected { background: rgba(16, 185, 129, 0.18); color: #34d399; }
 
     .progress-wrap { margin-top: 8px; height: 6px; background: #1e293b; border-radius: 999px; overflow: hidden; }
@@ -575,7 +658,7 @@
       flex: 1;
       min-height: 440px;
       max-height: 68vh;
-      background: repeating-conic-gradient(#182032 0% 25%, #111827 0% 50%) 50% / 20px 20px;
+      background: repeating-conic-gradient(#1f293d 0% 25%, #121826 0% 50%) 50% / 20px 20px;
       overflow: hidden;
       user-select: none;
       cursor: grab;
@@ -650,7 +733,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-width: 380px;
+      max-width: 390px;
     }
     .toast {
       background: #1e293b;
@@ -676,8 +759,8 @@
     <div class="brand">
       <div class="brand-icon">G</div>
       <div>
-        <div class="brand-title">Google Drive 이미지 변환 &amp; 업스케일 스튜디오</div>
-        <div class="brand-sub">브라우저 로컬 처리 · 초고해상도(최대 16384px) · 선택 파일 드라이브 업로드</div>
+        <div class="brand-title">Google Drive 이미지 변환 · 업스케일 · 누끼 스튜디오</div>
+        <div class="brand-sub">브라우저 로컬 무제한 · 워터마크 제거 · AI/단색 누끼 · 초고해상도 4x</div>
       </div>
     </div>
     <div class="status-strip">
@@ -701,7 +784,7 @@
 
         <div id="fileProtocolWarn" class="alert alert-warn hidden">
           현재 <strong>로컬 파일(file://)</strong>로 열려 있어 Google 로그인이 차단됩니다.<br />
-          Netlify에 배포한 <code>https://</code> 주소나 <code>http://localhost</code>로 접속해 주세요.
+          GitHub Pages(<code>https://</code>) 주소나 <code>http://localhost</code>로 접속해 주세요.
         </div>
 
         <div class="tabs">
@@ -756,10 +839,132 @@
         </div>
       </section>
 
-      <!-- 2. Processing Settings -->
+      <!-- 2. Watermark Removal & Background Removal -->
       <section class="card">
         <div class="card-header">
-          <div class="card-title"><span class="step-num">2</span> 변환 &amp; 업스케일 설정</div>
+          <div class="card-title"><span class="step-num">2</span> 워터마크 제거 &amp; 누끼 (선택)</div>
+          <button id="btnResetEdit" class="btn btn-xs" type="button">모두 끄기</button>
+        </div>
+
+        <!-- Gemini Watermark Removal -->
+        <label id="wmToggleBox" class="switch-row" for="wmEnabled">
+          <div>
+            <div class="switch-title">제미나이 워터마크 제거</div>
+            <div class="switch-desc">우측 하단 별 아이콘 자동 복원 (업스케일 전 처리)</div>
+          </div>
+          <span class="switch">
+            <input id="wmEnabled" type="checkbox" />
+            <span class="switch-slider"></span>
+          </span>
+        </label>
+
+        <div id="wmOptionsBox" class="sub-box hidden">
+          <div class="field">
+            <label class="field-label" for="wmPresetSelect"><span>워터마크 위치 기준</span></label>
+            <select id="wmPresetSelect">
+              <option value="gemini_auto">제미나이 원본 표준 (해상도별 자동)</option>
+              <option value="proportional">비율 기반 (크기 변경된 이미지용)</option>
+              <option value="corner_wide">우측 하단 모서리 넓게 덮기</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-label">
+              <span>제거 영역 크기</span>
+              <span id="wmSizeVal" class="field-value">115%</span>
+            </div>
+            <input id="wmSizeRange" type="range" min="60" max="200" value="115" />
+          </div>
+          <div class="field">
+            <div class="field-label">
+              <span>모서리 여백 미세조정</span>
+              <span id="wmMarginVal" class="field-value">100%</span>
+            </div>
+            <input id="wmMarginRange" type="range" min="0" max="180" value="100" />
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Background Removal -->
+        <div class="field">
+          <div class="field-label">
+            <span>누끼 따기 (배경 제거)</span>
+            <span id="bgRemoveHint" class="field-value">사용 안 함</span>
+          </div>
+          <div class="grid-3" id="bgRemoveGroup">
+            <button type="button" class="pill-btn active" data-bgmode="none">사용 안 함</button>
+            <button type="button" class="pill-btn" data-bgmode="ai">AI 자동 누끼</button>
+            <button type="button" class="pill-btn" data-bgmode="solid">단색 배경 제거</button>
+          </div>
+        </div>
+
+        <!-- AI Auto Cutout Options -->
+        <div id="bgAiBox" class="sub-box hidden">
+          <div class="field">
+            <label class="field-label" for="aiModelSelect"><span>AI 누끼 모델 선택</span></label>
+            <select id="aiModelSelect">
+              <option value="rmbg14">RMBG-1.4 고정밀 (추천 · 약 44MB, 사물/인물)</option>
+              <option value="modnet">MODNet 초경량 고속 (약 7MB, 인물/빠른 처리)</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-label">
+              <span>경계선 깔끔하게 다듬기</span>
+              <span id="aiEdgeVal" class="field-value">20%</span>
+            </div>
+            <input id="aiEdgeRange" type="range" min="0" max="80" value="20" />
+          </div>
+          <div class="ai-status-box">
+            <span id="aiModelStatusText">모델 대기 중 (최초 실행 시 1회 자동 다운로드)</span>
+          </div>
+        </div>
+
+        <!-- Solid Color Cutout Options -->
+        <div id="bgSolidBox" class="sub-box hidden">
+          <div class="field">
+            <label class="field-label" for="solidColorMode"><span>제거할 배경 색상</span></label>
+            <select id="solidColorMode">
+              <option value="auto">자동 감지 (이미지 4개 모서리 색상)</option>
+              <option value="white">순백색 (#FFFFFF)</option>
+              <option value="black">순흑색 (#000000)</option>
+              <option value="custom">직접 색상 선택</option>
+            </select>
+          </div>
+          <div id="solidCustomColorRow" class="field hidden">
+            <div class="row-wrap">
+              <input id="solidCustomPicker" type="color" value="#ffffff" />
+              <span id="solidCustomText" class="muted">#FFFFFF</span>
+            </div>
+          </div>
+          <div class="field">
+            <div class="field-label">
+              <span>색상 허용 범위 (Threshold)</span>
+              <span id="solidTolVal" class="field-value">22%</span>
+            </div>
+            <input id="solidTolRange" type="range" min="2" max="85" value="22" />
+          </div>
+          <div class="field">
+            <div class="field-label">
+              <span>경계 부드럽게 (Feather)</span>
+              <span id="solidFeatherVal" class="field-value">25%</span>
+            </div>
+            <input id="solidFeatherRange" type="range" min="0" max="100" value="25" />
+          </div>
+          <label class="checkbox-row">
+            <input id="solidFloodFill" type="checkbox" checked />
+            <span>바깥쪽 연결 배경만 제거 (피사체 내부 흰색 보호)</span>
+          </label>
+        </div>
+
+        <div id="bgJpgNotice" class="alert alert-warn hidden" style="margin-top:10px; margin-bottom:0;">
+          현재 출력 포맷이 <strong>JPG</strong>입니다. 투명 배경을 유지하려면 아래에서 <strong>PNG</strong> 또는 <strong>WebP</strong>를 선택하세요. (JPG 유지 시 지정한 배경색으로 채워집니다)
+        </div>
+      </section>
+
+      <!-- 3. Format & Upscale Settings -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="step-num">3</span> 포맷 변환 &amp; 업스케일 설정</div>
           <button id="btnResetSettings" class="btn btn-xs" type="button">초기화</button>
         </div>
 
@@ -863,20 +1068,20 @@
 
         <div class="field">
           <label class="field-label" for="suffixInput"><span>출력 파일명 접미사 (선택)</span></label>
-          <input id="suffixInput" type="text" value="" placeholder="예: _upscaled 또는 비워두기" />
+          <input id="suffixInput" type="text" value="" placeholder="예: _edited 또는 비워두기" />
           <label class="checkbox-row">
             <input id="autoScaleSuffix" type="checkbox" checked />
-            <span>2x 이상 업스케일 시 파일명에 배율 자동 추가 (예: <code>_4x</code>)</span>
+            <span>파일명에 적용 옵션 자동 표시 (예: <code>_clean</code>, <code>_nobg</code>, <code>_4x</code>)</span>
           </label>
         </div>
       </section>
     </aside>
 
     <section>
-      <!-- 3. Google Drive Explorer -->
+      <!-- 4. Google Drive Explorer -->
       <div class="card">
         <div class="card-header">
-          <div class="card-title"><span class="step-num">3</span> Google Drive 탐색기</div>
+          <div class="card-title"><span class="step-num">4</span> Google Drive 탐색기</div>
           <div class="row-wrap">
             <button id="btnRefreshDrive" class="btn btn-xs" type="button" disabled>새로고침</button>
             <button id="btnNewFolder" class="btn btn-xs" type="button" disabled>+ 새 폴더</button>
@@ -923,10 +1128,10 @@
         </div>
       </div>
 
-      <!-- 4. Queue & Pipeline -->
+      <!-- 5. Queue & Pipeline -->
       <div class="card">
         <div class="card-header">
-          <div class="card-title"><span class="step-num">4</span> 작업 대기열 &amp; 선택 파일 업로드</div>
+          <div class="card-title"><span class="step-num">5</span> 작업 대기열 &amp; 선택 파일 업로드</div>
           <div class="row-wrap">
             <button id="btnClearQueue" class="btn btn-xs btn-danger" type="button" disabled>목록 비우기</button>
           </div>
@@ -934,12 +1139,14 @@
 
         <div id="dropzone" class="dropzone">
           <div class="dropzone-title">로컬 이미지를 여기에 끌어다 놓거나 클릭해 추가</div>
-          <div class="dropzone-sub">PNG, JPG, WebP, BMP, GIF 지원 · 각 항목 왼쪽 체크박스로 드라이브에 올릴 파일만 골라 업로드할 수 있습니다</div>
+          <div class="dropzone-sub">PNG, JPG, WebP, BMP, GIF 지원 · 워터마크 제거 / 누끼 / 업스케일 조합 후 원하는 파일만 업로드</div>
           <input id="localFileInput" type="file" accept="image/*" multiple class="hidden" />
         </div>
 
+        <div id="activeOpsBar" class="active-ops-bar hidden"></div>
+
         <div id="staleNotice" class="alert alert-warn hidden">
-          설정이 변경되었습니다! <strong>새 설정으로 다시 변환</strong> 또는 <strong>원클릭</strong>을 눌러 새 배율/설정을 적용해 주세요.
+          설정이 변경되었습니다! <strong>새 설정으로 다시 변환</strong> 또는 <strong>원클릭</strong>을 눌러 변경된 옵션을 적용해 주세요.
         </div>
 
         <div class="stats-row">
@@ -1034,7 +1241,7 @@
           <input id="compareSlider" type="range" min="0" max="100" value="50" style="max-width:300px;" />
           <span id="comparePercent">50%</span>
         </div>
-        <span>확대 상태에서 이미지를 드래그해 세부를 확인할 수 있습니다.</span>
+        <span>투명 영역은 격자무늬로 표시됩니다 · 확대 후 드래그해 경계와 우하단을 확인하세요.</span>
       </div>
     </div>
   </div>
@@ -1063,6 +1270,20 @@
         selectedDriveIds: new Set(),
         searchQuery: '',
         destFolder: { id: 'root', name: '내 드라이브 (루트)' },
+        // Edit settings (Watermark & Cutout)
+        wmEnabled: false,
+        wmPreset: 'gemini_auto',
+        wmSizePct: 115,
+        wmMarginPct: 100,
+        bgRemoveMode: 'none', // none | ai | solid
+        aiModelKey: 'rmbg14', // rmbg14 | modnet
+        aiEdgeRefine: 20,
+        solidColorMode: 'auto', // auto | white | black | custom
+        solidCustomColor: '#ffffff',
+        solidTolerance: 22,
+        solidFeather: 25,
+        solidFloodFill: true,
+        // Format & Upscale settings
         format: 'image/jpeg',
         quality: 92,
         bgColor: '#ffffff',
@@ -1074,12 +1295,19 @@
         clarity: 0,
         suffix: '',
         autoScaleSuffix: true,
+        // Jobs queue
         jobs: [],
         isBusy: false,
+        // Compare modal
         compareZoom: 1,
         comparePanX: 0,
         comparePanY: 0,
         compareSplit: 50
+      };
+
+      const aiCache = {
+        lib: null,
+        models: {}
       };
 
       const $ = (id) => document.getElementById(id);
@@ -1102,6 +1330,33 @@
         btnCopyOrigin: $('btnCopyOrigin'),
         manualTokenInput: $('manualTokenInput'),
         btnConnectToken: $('btnConnectToken'),
+        btnResetEdit: $('btnResetEdit'),
+        wmToggleBox: $('wmToggleBox'),
+        wmEnabled: $('wmEnabled'),
+        wmOptionsBox: $('wmOptionsBox'),
+        wmPresetSelect: $('wmPresetSelect'),
+        wmSizeRange: $('wmSizeRange'),
+        wmSizeVal: $('wmSizeVal'),
+        wmMarginRange: $('wmMarginRange'),
+        wmMarginVal: $('wmMarginVal'),
+        bgRemoveGroup: $('bgRemoveGroup'),
+        bgRemoveHint: $('bgRemoveHint'),
+        bgAiBox: $('bgAiBox'),
+        aiModelSelect: $('aiModelSelect'),
+        aiEdgeRange: $('aiEdgeRange'),
+        aiEdgeVal: $('aiEdgeVal'),
+        aiModelStatusText: $('aiModelStatusText'),
+        bgSolidBox: $('bgSolidBox'),
+        solidColorMode: $('solidColorMode'),
+        solidCustomColorRow: $('solidCustomColorRow'),
+        solidCustomPicker: $('solidCustomPicker'),
+        solidCustomText: $('solidCustomText'),
+        solidTolRange: $('solidTolRange'),
+        solidTolVal: $('solidTolVal'),
+        solidFeatherRange: $('solidFeatherRange'),
+        solidFeatherVal: $('solidFeatherVal'),
+        solidFloodFill: $('solidFloodFill'),
+        bgJpgNotice: $('bgJpgNotice'),
         btnResetSettings: $('btnResetSettings'),
         formatGroup: $('formatGroup'),
         qualityField: $('qualityField'),
@@ -1137,6 +1392,7 @@
         btnSetCurrentAsDest: $('btnSetCurrentAsDest'),
         dropzone: $('dropzone'),
         localFileInput: $('localFileInput'),
+        activeOpsBar: $('activeOpsBar'),
         staleNotice: $('staleNotice'),
         statCount: $('statCount'),
         statOrigSize: $('statOrigSize'),
@@ -1192,8 +1448,26 @@
         return 'png';
       }
 
+      function hexToRgb(hex) {
+        const h = hex.replace('#', '').trim();
+        const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+
       function getSettingsSignature() {
         return JSON.stringify({
+          wm: state.wmEnabled,
+          wmp: state.wmPreset,
+          wms: state.wmSizePct,
+          wmm: state.wmMarginPct,
+          bgr: state.bgRemoveMode,
+          aim: state.aiModelKey,
+          aie: state.aiEdgeRefine,
+          scm: state.solidColorMode,
+          scc: state.solidCustomColor,
+          st: state.solidTolerance,
+          sf: state.solidFeather,
+          sff: state.solidFloodFill,
           f: state.format,
           q: state.quality,
           bg: state.bgColor,
@@ -1238,7 +1512,12 @@
       function buildOutputFileName(origName) {
         const base = origName.replace(/\.[^/.]+$/, '');
         const ext = getExtForMime(state.format);
-        const autoSfx = (state.autoScaleSuffix && state.scale > 1) ? `_${state.scale}x` : '';
+        let autoSfx = '';
+        if (state.autoScaleSuffix) {
+          if (state.wmEnabled) autoSfx += '_clean';
+          if (state.bgRemoveMode !== 'none') autoSfx += '_nobg';
+          if (state.scale > 1) autoSfx += `_${state.scale}x`;
+        }
         const userSfx = (state.suffix || '').trim();
         return `${base}${autoSfx}${userSfx}.${ext}`;
       }
@@ -1290,7 +1569,7 @@
         el.btnCopyOrigin.addEventListener('click', async () => {
           const originStr = window.location.origin;
           if (!originStr || originStr === 'null') {
-            toast('현재 주소는 file:// 입니다. Netlify나 localhost에서 열어주세요.', 'error');
+            toast('현재 주소는 file:// 입니다. 웹 호스팅 주소나 localhost에서 열어주세요.', 'error');
             return;
           }
           try {
@@ -1375,7 +1654,7 @@
 
       function requestOAuthLogin(forceSelect = false) {
         if (window.location.protocol === 'file:') {
-          toast('file:// 경로에서는 Google 로그인이 차단됩니다. Netlify 주소나 localhost로 열어주세요.', 'error');
+          toast('file:// 경로에서는 Google 로그인이 차단됩니다. GitHub Pages 주소나 localhost로 열어주세요.', 'error');
           return;
         }
         const clientId = el.clientIdInput.value.trim();
@@ -1503,7 +1782,7 @@
         try {
           let q = '';
           if (searchText) {
-            const escaped = searchText.replace(/'/g, "\\'");
+            const escaped = searchText.split("'").join("\\'");
             q = `trashed = false and name contains '${escaped}' and (mimeType = 'application/vnd.google-apps.folder' or mimeType contains 'image/')`;
           } else {
             q = `trashed = false and '${folderId}' in parents and (mimeType = 'application/vnd.google-apps.folder' or mimeType contains 'image/')`;
@@ -1720,8 +1999,48 @@
         else toast('이미 대기열에 추가된 항목입니다.');
       });
 
-      // Settings Bindings
+      // Settings Bindings (Edit + Format + Upscale)
       function syncSettingsUI() {
+        el.wmEnabled.checked = state.wmEnabled;
+        el.wmToggleBox.classList.toggle('active', state.wmEnabled);
+        el.wmOptionsBox.classList.toggle('hidden', !state.wmEnabled);
+        el.wmPresetSelect.value = state.wmPreset;
+        el.wmSizeRange.value = String(state.wmSizePct);
+        el.wmSizeVal.textContent = `${state.wmSizePct}%`;
+        el.wmMarginRange.value = String(state.wmMarginPct);
+        el.wmMarginVal.textContent = `${state.wmMarginPct}%`;
+
+        const bgLabels = { none: '사용 안 함', ai: 'AI 자동 누끼', solid: '단색 배경 제거' };
+        el.bgRemoveHint.textContent = bgLabels[state.bgRemoveMode] || '사용 안 함';
+        el.bgRemoveGroup.querySelectorAll('.pill-btn').forEach((b) => {
+          const isAct = b.dataset.bgmode === state.bgRemoveMode;
+          b.classList.toggle('active', isAct && state.bgRemoveMode === 'none');
+          b.classList.toggle('active-purple', isAct && state.bgRemoveMode !== 'none');
+        });
+        el.bgAiBox.classList.toggle('hidden', state.bgRemoveMode !== 'ai');
+        el.bgSolidBox.classList.toggle('hidden', state.bgRemoveMode !== 'solid');
+
+        el.aiModelSelect.value = state.aiModelKey;
+        el.aiEdgeRange.value = String(state.aiEdgeRefine);
+        el.aiEdgeVal.textContent = `${state.aiEdgeRefine}%`;
+        if (aiCache.models[state.aiModelKey]) {
+          el.aiModelStatusText.textContent = `✓ 모델 로드 완료 (${state.aiModelKey === 'rmbg14' ? 'RMBG-1.4' : 'MODNet'} · 즉시 처리)`;
+        } else {
+          el.aiModelStatusText.textContent = '모델 대기 중 (최초 실행 시 1회 자동 다운로드 후 캐시)';
+        }
+
+        el.solidColorMode.value = state.solidColorMode;
+        el.solidCustomColorRow.classList.toggle('hidden', state.solidColorMode !== 'custom');
+        el.solidCustomPicker.value = state.solidCustomColor;
+        el.solidCustomText.textContent = state.solidCustomColor.toUpperCase();
+        el.solidTolRange.value = String(state.solidTolerance);
+        el.solidTolVal.textContent = `${state.solidTolerance}%`;
+        el.solidFeatherRange.value = String(state.solidFeather);
+        el.solidFeatherVal.textContent = `${state.solidFeather}%`;
+        el.solidFloodFill.checked = state.solidFloodFill;
+
+        el.bgJpgNotice.classList.toggle('hidden', !(state.bgRemoveMode !== 'none' && state.format === 'image/jpeg'));
+
         const isLossy = state.format !== 'image/png';
         el.qualityField.classList.toggle('hidden', !isLossy);
         el.bgField.classList.toggle('hidden', state.format !== 'image/jpeg');
@@ -1747,7 +2066,55 @@
         el.scaleGroup.querySelectorAll('.pill-btn').forEach(b => {
           b.classList.toggle('active', Number(b.dataset.scale) === state.scale);
         });
+
+        const ops = [];
+        if (state.wmEnabled) ops.push('<span class="tag tag-purple">제미나이 워터마크 제거</span>');
+        if (state.bgRemoveMode === 'ai') ops.push(`<span class="tag tag-purple">AI 누끼 (${state.aiModelKey === 'rmbg14' ? 'RMBG-1.4' : 'MODNet'})</span>`);
+        if (state.bgRemoveMode === 'solid') ops.push('<span class="tag tag-purple">단색 배경 제거</span>');
+        if (state.scale > 1) ops.push(`<span class="tag tag-work">${state.scale}x 업스케일</span>`);
+        if (ops.length > 0) {
+          el.activeOpsBar.innerHTML = `<strong>적용 예정 편집:</strong> ${ops.join(' ')} <span class="muted">→ ${getExtForMime(state.format).toUpperCase()} 저장</span>`;
+          el.activeOpsBar.classList.remove('hidden');
+        } else {
+          el.activeOpsBar.classList.add('hidden');
+        }
       }
+
+      el.wmEnabled.addEventListener('change', (e) => { state.wmEnabled = e.target.checked; onSettingsChanged(); });
+      el.wmPresetSelect.addEventListener('change', (e) => { state.wmPreset = e.target.value; onSettingsChanged(); });
+      el.wmSizeRange.addEventListener('input', (e) => { state.wmSizePct = Number(e.target.value); onSettingsChanged(); });
+      el.wmMarginRange.addEventListener('input', (e) => { state.wmMarginPct = Number(e.target.value); onSettingsChanged(); });
+
+      el.bgRemoveGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('.pill-btn');
+        if (!btn) return;
+        const nextMode = btn.dataset.bgmode;
+        const prevMode = state.bgRemoveMode;
+        state.bgRemoveMode = nextMode;
+        if (prevMode === 'none' && nextMode !== 'none' && state.format === 'image/jpeg') {
+          state.format = 'image/png';
+          toast('투명 배경을 유지하기 위해 출력 포맷을 PNG로 자동 전환했습니다.', 'info');
+        }
+        onSettingsChanged();
+      });
+
+      el.aiModelSelect.addEventListener('change', (e) => { state.aiModelKey = e.target.value; onSettingsChanged(); });
+      el.aiEdgeRange.addEventListener('input', (e) => { state.aiEdgeRefine = Number(e.target.value); onSettingsChanged(); });
+      el.solidColorMode.addEventListener('change', (e) => { state.solidColorMode = e.target.value; onSettingsChanged(); });
+      el.solidCustomPicker.addEventListener('input', (e) => { state.solidCustomColor = e.target.value; onSettingsChanged(); });
+      el.solidTolRange.addEventListener('input', (e) => { state.solidTolerance = Number(e.target.value); onSettingsChanged(); });
+      el.solidFeatherRange.addEventListener('input', (e) => { state.solidFeather = Number(e.target.value); onSettingsChanged(); });
+      el.solidFloodFill.addEventListener('change', (e) => { state.solidFloodFill = e.target.checked; onSettingsChanged(); });
+
+      el.btnResetEdit.addEventListener('click', () => {
+        state.wmEnabled = false;
+        state.wmPreset = 'gemini_auto';
+        state.wmSizePct = 115;
+        state.wmMarginPct = 100;
+        state.bgRemoveMode = 'none';
+        onSettingsChanged();
+        toast('워터마크 제거 및 누끼 옵션을 모두 껐습니다.');
+      });
 
       el.formatGroup.addEventListener('click', (e) => {
         const btn = e.target.closest('.pill-btn');
@@ -1763,16 +2130,9 @@
         onSettingsChanged();
       });
 
-      el.qualityRange.addEventListener('input', (e) => {
-        state.quality = Number(e.target.value);
-        onSettingsChanged();
-      });
-
+      el.qualityRange.addEventListener('input', (e) => { state.quality = Number(e.target.value); onSettingsChanged(); });
       document.querySelectorAll('.quality-preset').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.quality = Number(btn.dataset.q);
-          onSettingsChanged();
-        });
+        btn.addEventListener('click', () => { state.quality = Number(btn.dataset.q); onSettingsChanged(); });
       });
 
       el.bgColorPicker.addEventListener('input', (e) => {
@@ -1810,10 +2170,9 @@
         state.suffix = '';
         state.autoScaleSuffix = true;
         onSettingsChanged();
-        toast('변환 설정을 기본값으로 초기화했습니다.');
+        toast('포맷 변환 및 업스케일 설정을 초기화했습니다.');
       });
 
-      // Local File Dropzone
       function probeImageDims(url, job) {
         const img = new Image();
         img.onload = () => {
@@ -1884,32 +2243,460 @@
         addLocalFiles(e.dataTransfer.files);
       });
 
-      // Queue Selection Controls
       el.btnSelectAllQueue.addEventListener('click', () => {
-        state.jobs.forEach((j) => {
-          j.selectedForUpload = true;
-          j.wasAutoUncheckedAfterUpload = false;
-        });
+        state.jobs.forEach((j) => { j.selectedForUpload = true; j.wasAutoUncheckedAfterUpload = false; });
         renderQueue();
       });
-
       el.btnSelectUnuploadedQueue.addEventListener('click', () => {
-        state.jobs.forEach((j) => {
-          j.selectedForUpload = (j.status !== 'uploaded' || j.needsReconvert);
-          j.wasAutoUncheckedAfterUpload = false;
-        });
+        state.jobs.forEach((j) => { j.selectedForUpload = (j.status !== 'uploaded' || j.needsReconvert); j.wasAutoUncheckedAfterUpload = false; });
         renderQueue();
       });
-
       el.btnDeselectAllQueue.addEventListener('click', () => {
-        state.jobs.forEach((j) => {
-          j.selectedForUpload = false;
-          j.wasAutoUncheckedAfterUpload = false;
-        });
+        state.jobs.forEach((j) => { j.selectedForUpload = false; j.wasAutoUncheckedAfterUpload = false; });
         renderQueue();
       });
 
-      // Memory-efficient Inline Web Worker
+      // ================================================================
+      // 1) Gemini Bottom-Right Watermark Removal (Harmonic SOR Inpainting)
+      // ================================================================
+      function removeGeminiWatermark(canvas) {
+        const w = canvas.width;
+        const h = canvas.height;
+        const ctx = canvas.getContext('2d');
+
+        let baseSize = 48;
+        let baseMargin = 32;
+        if (state.wmPreset === 'gemini_auto') {
+          if (w > 1024 && h > 1024) { baseSize = 96; baseMargin = 64; }
+          else { baseSize = 48; baseMargin = 32; }
+        } else if (state.wmPreset === 'proportional') {
+          const m = Math.min(w, h);
+          baseSize = Math.max(28, Math.round(m * 0.072));
+          baseMargin = Math.max(12, Math.round(m * 0.038));
+        } else {
+          const m = Math.min(w, h);
+          baseSize = Math.max(44, Math.round(m * 0.11));
+          baseMargin = Math.max(6, Math.round(m * 0.015));
+        }
+
+        const size = Math.max(16, Math.round(baseSize * (state.wmSizePct / 100)));
+        const margin = Math.max(0, Math.round(baseMargin * (state.wmMarginPct / 100)));
+
+        const cx = Math.max(size / 2, Math.min(w - 1, w - margin - baseSize * 0.5));
+        const cy = Math.max(size / 2, Math.min(h - 1, h - margin - baseSize * 0.5));
+        const radius = size * 0.54;
+        const pad = Math.max(16, Math.round(radius * 0.65));
+
+        const x0 = Math.max(0, Math.floor(cx - radius - pad));
+        const y0 = Math.max(0, Math.floor(cy - radius - pad));
+        const x1 = Math.min(w - 1, Math.ceil(cx + radius + pad));
+        const y1 = Math.min(h - 1, Math.ceil(cy + radius + pad));
+        const pw = x1 - x0 + 1;
+        const ph = y1 - y0 + 1;
+        if (pw < 8 || ph < 8) return;
+
+        const imgData = ctx.getImageData(x0, y0, pw, ph);
+        const data = imgData.data;
+        const mask = new Uint8Array(pw * ph);
+        const lcx = cx - x0;
+        const lcy = cy - y0;
+        const r2 = radius * radius;
+        const wideCorner = state.wmPreset === 'corner_wide';
+
+        for (let y = 0; y < ph; y++) {
+          for (let x = 0; x < pw; x++) {
+            const dx = x - lcx;
+            const dy = y - lcy;
+            let inside = (dx * dx + dy * dy) <= r2;
+            if (wideCorner && x >= lcx - radius * 0.9 && y >= lcy - radius * 0.9) {
+              inside = true;
+            }
+            if (inside) mask[y * pw + x] = 1;
+          }
+        }
+
+        const ringPts = [];
+        for (let y = 0; y < ph; y++) {
+          for (let x = 0; x < pw; x++) {
+            const idx = y * pw + x;
+            if (mask[idx]) continue;
+            const near =
+              (x > 0 && mask[idx - 1]) || (x < pw - 1 && mask[idx + 1]) ||
+              (y > 0 && mask[idx - pw]) || (y < ph - 1 && mask[idx + pw]);
+            if (near) {
+              const p = idx * 4;
+              ringPts.push(x, y, data[p], data[p + 1], data[p + 2]);
+            }
+          }
+        }
+        if (ringPts.length === 0) return;
+
+        let noiseSum = 0, noiseCnt = 0;
+        for (let y = 1; y < ph - 1; y++) {
+          for (let x = 1; x < pw - 1; x++) {
+            const idx = y * pw + x;
+            if (mask[idx]) continue;
+            const p = idx * 4;
+            const pR = (idx + 1) * 4;
+            const pD = (idx + pw) * 4;
+            if (!mask[idx + 1] && !mask[idx + pw]) {
+              const d = Math.abs(data[p] - data[pR]) + Math.abs(data[p] - data[pD]);
+              noiseSum += d * 0.5;
+              noiseCnt++;
+            }
+          }
+        }
+        const grainAmp = noiseCnt > 0 ? Math.min(7, (noiseSum / noiseCnt) * 0.32) : 0;
+
+        const rBuf = new Float32Array(pw * ph);
+        const gBuf = new Float32Array(pw * ph);
+        const bBuf = new Float32Array(pw * ph);
+        for (let i = 0; i < pw * ph; i++) {
+          const p = i * 4;
+          rBuf[i] = data[p];
+          gBuf[i] = data[p + 1];
+          bBuf[i] = data[p + 2];
+        }
+
+        const step = Math.max(1, Math.floor((ringPts.length / 5) / 64)) * 5;
+        for (let y = 0; y < ph; y++) {
+          for (let x = 0; x < pw; x++) {
+            const idx = y * pw + x;
+            if (!mask[idx]) continue;
+            let sr = 0, sg = 0, sb = 0, sw = 0;
+            for (let k = 0; k < ringPts.length; k += step) {
+              const dx = x - ringPts[k];
+              const dy = y - ringPts[k + 1];
+              const wgt = 1 / (dx * dx + dy * dy + 1);
+              sr += ringPts[k + 2] * wgt;
+              sg += ringPts[k + 3] * wgt;
+              sb += ringPts[k + 4] * wgt;
+              sw += wgt;
+            }
+            if (sw > 0) {
+              rBuf[idx] = sr / sw;
+              gBuf[idx] = sg / sw;
+              bBuf[idx] = sb / sw;
+            }
+          }
+        }
+
+        const omega = 1.72;
+        const iterations = 90;
+        for (let it = 0; it < iterations; it++) {
+          for (let y = 0; y < ph; y++) {
+            for (let x = 0; x < pw; x++) {
+              const idx = y * pw + x;
+              if (!mask[idx]) continue;
+              let cnt = 0, ar = 0, ag = 0, ab = 0;
+              if (x > 0) { ar += rBuf[idx - 1]; ag += gBuf[idx - 1]; ab += bBuf[idx - 1]; cnt++; }
+              if (x < pw - 1) { ar += rBuf[idx + 1]; ag += gBuf[idx + 1]; ab += bBuf[idx + 1]; cnt++; }
+              if (y > 0) { ar += rBuf[idx - pw]; ag += gBuf[idx - pw]; ab += bBuf[idx - pw]; cnt++; }
+              if (y < ph - 1) { ar += rBuf[idx + pw]; ag += gBuf[idx + pw]; ab += bBuf[idx + pw]; cnt++; }
+              if (cnt > 0) {
+                rBuf[idx] += omega * (ar / cnt - rBuf[idx]);
+                gBuf[idx] += omega * (ag / cnt - gBuf[idx]);
+                bBuf[idx] += omega * (ab / cnt - bBuf[idx]);
+              }
+            }
+          }
+        }
+
+        for (let y = 0; y < ph; y++) {
+          for (let x = 0; x < pw; x++) {
+            const idx = y * pw + x;
+            if (!mask[idx]) continue;
+            const p = idx * 4;
+            const n = grainAmp > 0 ? ((Math.random() - 0.5) * 2 * grainAmp) : 0;
+            data[p] = Math.max(0, Math.min(255, Math.round(rBuf[idx] + n)));
+            data[p + 1] = Math.max(0, Math.min(255, Math.round(gBuf[idx] + n)));
+            data[p + 2] = Math.max(0, Math.min(255, Math.round(bBuf[idx] + n)));
+          }
+        }
+        ctx.putImageData(imgData, x0, y0);
+      }
+
+      // ================================================================
+      // 2) Solid Color Background Removal (Instant, Local, Flood-Fill + Feather)
+      // ================================================================
+      function removeSolidBackground(canvas) {
+        const w = canvas.width;
+        const h = canvas.height;
+        const ctx = canvas.getContext('2d');
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+
+        let refColors = [];
+        if (state.solidColorMode === 'white') {
+          refColors = [[255, 255, 255]];
+        } else if (state.solidColorMode === 'black') {
+          refColors = [[0, 0, 0]];
+        } else if (state.solidColorMode === 'custom') {
+          refColors = [hexToRgb(state.solidCustomColor)];
+        } else {
+          const sampleCoords = [
+            [1, 1], [w - 2, 1], [1, h - 2], [w - 2, h - 2],
+            [Math.floor(w / 2), 1], [Math.floor(w / 2), h - 2],
+            [1, Math.floor(h / 2)], [w - 2, Math.floor(h / 2)]
+          ];
+          const samples = [];
+          sampleCoords.forEach(([sx, sy]) => {
+            const cx = Math.max(0, Math.min(w - 1, sx));
+            const cy = Math.max(0, Math.min(h - 1, sy));
+            const p = (cy * w + cx) * 4;
+            if (data[p + 3] > 20) samples.push([data[p], data[p + 1], data[p + 2]]);
+          });
+          if (samples.length) {
+            let bestIdx = 0, bestScore = Infinity;
+            for (let i = 0; i < samples.length; i++) {
+              let score = 0;
+              for (let j = 0; j < samples.length; j++) {
+                const dr = samples[i][0] - samples[j][0];
+                const dg = samples[i][1] - samples[j][1];
+                const db = samples[i][2] - samples[j][2];
+                score += Math.sqrt(dr * dr + dg * dg + db * db);
+              }
+              if (score < bestScore) { bestScore = score; bestIdx = i; }
+            }
+            refColors = [samples[bestIdx]];
+          } else {
+            refColors = [[255, 255, 255]];
+          }
+        }
+
+        const [tr, tg, tb] = refColors[0];
+        const maxDist = 441.67;
+        const tolDist = (state.solidTolerance / 100) * maxDist * 0.68;
+        const featherDist = Math.max(2, (state.solidFeather / 100) * maxDist * 0.22);
+        const softMaxDist = tolDist + featherDist;
+
+        const colorDist = (p) => {
+          const dr = data[p] - tr;
+          const dg = data[p + 1] - tg;
+          const db = data[p + 2] - tb;
+          return Math.sqrt(dr * dr + dg * dg + db * db);
+        };
+
+        if (state.solidFloodFill) {
+          const visited = new Uint8Array(w * h);
+          const queue = new Int32Array(w * h);
+          let head = 0, tail = 0;
+
+          const trySeed = (x, y) => {
+            const idx = y * w + x;
+            if (visited[idx]) return;
+            const p = idx * 4;
+            if (data[p + 3] === 0 || colorDist(p) <= softMaxDist) {
+              visited[idx] = 1;
+              queue[tail++] = idx;
+            }
+          };
+
+          for (let x = 0; x < w; x++) { trySeed(x, 0); trySeed(x, h - 1); }
+          for (let y = 0; y < h; y++) { trySeed(0, y); trySeed(w - 1, y); }
+
+          while (head < tail) {
+            const idx = queue[head++];
+            const p = idx * 4;
+            const d = colorDist(p);
+            if (d <= tolDist) {
+              data[p + 3] = 0;
+            } else if (d < softMaxDist) {
+              const alphaRatio = (d - tolDist) / (softMaxDist - tolDist);
+              data[p + 3] = Math.round(data[p + 3] * alphaRatio);
+            }
+
+            if (d <= tolDist + featherDist * 0.35 || data[p + 3] < 40) {
+              const x = idx % w;
+              const y = (idx - x) / w;
+              if (x > 0 && !visited[idx - 1]) {
+                const np = (idx - 1) * 4;
+                if (colorDist(np) <= softMaxDist) { visited[idx - 1] = 1; queue[tail++] = idx - 1; }
+              }
+              if (x < w - 1 && !visited[idx + 1]) {
+                const np = (idx + 1) * 4;
+                if (colorDist(np) <= softMaxDist) { visited[idx + 1] = 1; queue[tail++] = idx + 1; }
+              }
+              if (y > 0 && !visited[idx - w]) {
+                const np = (idx - w) * 4;
+                if (colorDist(np) <= softMaxDist) { visited[idx - w] = 1; queue[tail++] = idx - w; }
+              }
+              if (y < h - 1 && !visited[idx + w]) {
+                const np = (idx + w) * 4;
+                if (colorDist(np) <= softMaxDist) { visited[idx + w] = 1; queue[tail++] = idx + w; }
+              }
+            }
+          }
+        } else {
+          for (let i = 0; i < data.length; i += 4) {
+            const d = colorDist(i);
+            if (d <= tolDist) {
+              data[i + 3] = 0;
+            } else if (d < softMaxDist) {
+              const alphaRatio = (d - tolDist) / (softMaxDist - tolDist);
+              data[i + 3] = Math.round(data[i + 3] * alphaRatio);
+            }
+          }
+        }
+
+        ctx.putImageData(imgData, 0, 0);
+      }
+
+      // ================================================================
+      // 3) AI Auto Background Removal (Transformers.js RMBG-1.4 / MODNet)
+      // ================================================================
+      async function loadAiBgModel(modelKey, onProgress) {
+        if (aiCache.models[modelKey]) return aiCache.models[modelKey];
+
+        if (!aiCache.lib) {
+          onProgress?.('AI 엔진 로드 중...', 8);
+          el.aiModelStatusText.textContent = 'AI 엔진(Transformers.js) 불러오는 중...';
+          const lib = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');
+          lib.env.allowLocalModels = false;
+          if (lib.env.backends?.onnx?.wasm) {
+            lib.env.backends.onnx.wasm.proxy = false;
+            lib.env.backends.onnx.wasm.numThreads = 1;
+          }
+          aiCache.lib = lib;
+        }
+
+        const { AutoModel, AutoProcessor } = aiCache.lib;
+        const progress_callback = (info) => {
+          if (info && info.status === 'progress' && typeof info.progress === 'number') {
+            const pct = Math.round(info.progress);
+            const label = `AI 누끼 모델 다운로드 중... ${pct}% (최초 1회)`;
+            el.aiModelStatusText.textContent = label;
+            onProgress?.(label, Math.max(10, Math.min(55, 10 + Math.round(pct * 0.45))));
+          }
+        };
+
+        let model, processor;
+        if (modelKey === 'rmbg14') {
+          onProgress?.('RMBG-1.4 고정밀 모델 준비 중 (약 44MB, 최초 1회)...', 12);
+          model = await AutoModel.from_pretrained('briaai/RMBG-1.4', {
+            config: { model_type: 'custom' },
+            quantized: true,
+            progress_callback
+          });
+          processor = await AutoProcessor.from_pretrained('briaai/RMBG-1.4', {
+            config: {
+              do_normalize: true,
+              do_pad: false,
+              do_rescale: true,
+              do_resize: true,
+              image_mean: [0.5, 0.5, 0.5],
+              feature_extractor_type: 'ImageFeatureExtractor',
+              image_std: [1, 1, 1],
+              resample: 2,
+              rescale_factor: 0.00392156862745098,
+              size: { width: 1024, height: 1024 }
+            }
+          });
+        } else {
+          onProgress?.('MODNet 초경량 모델 준비 중 (약 7MB, 최초 1회)...', 12);
+          model = await AutoModel.from_pretrained('Xenova/modnet', {
+            quantized: true,
+            progress_callback
+          });
+          processor = await AutoProcessor.from_pretrained('Xenova/modnet');
+        }
+
+        aiCache.models[modelKey] = { model, processor };
+        el.aiModelStatusText.textContent = `✓ 모델 로드 완료 (${modelKey === 'rmbg14' ? 'RMBG-1.4' : 'MODNet'} · 즉시 처리)`;
+        return aiCache.models[modelKey];
+      }
+
+      async function removeAiBackground(canvas, onProgress) {
+        const modelKey = state.aiModelKey;
+        const { model, processor } = await loadAiBgModel(modelKey, onProgress);
+        const { RawImage } = aiCache.lib;
+
+        onProgress?.('AI 피사체 분석 중 (몇 초 소요)...', 60);
+
+        const sw = canvas.width;
+        const sh = canvas.height;
+        let prepCanvas = canvas;
+        let needCleanup = false;
+        const maxSide = Math.max(sw, sh);
+        if (maxSide > 1536) {
+          const r = 1536 / maxSide;
+          prepCanvas = document.createElement('canvas');
+          prepCanvas.width = Math.max(1, Math.round(sw * r));
+          prepCanvas.height = Math.max(1, Math.round(sh * r));
+          const pctx = prepCanvas.getContext('2d');
+          pctx.imageSmoothingEnabled = true;
+          pctx.imageSmoothingQuality = 'high';
+          pctx.drawImage(canvas, 0, 0, prepCanvas.width, prepCanvas.height);
+          needCleanup = true;
+        }
+
+        const prepBlob = await new Promise((resolve) => prepCanvas.toBlob(resolve, 'image/png'));
+        if (needCleanup) { prepCanvas.width = 0; prepCanvas.height = 0; }
+
+        const rawImg = await RawImage.fromBlob(prepBlob);
+        const { pixel_values } = await processor(rawImg);
+        const outputs = await model({ input: pixel_values });
+        const outTensor = outputs.output || Object.values(outputs)[0];
+        const dims = outTensor.dims;
+        const mh = dims[dims.length - 2];
+        const mw = dims[dims.length - 1];
+        const maskFloat = outTensor.data;
+
+        onProgress?.('마스크 정밀 합성 중...', 82);
+
+        const maskCanvas = document.createElement('canvas');
+        maskCanvas.width = mw;
+        maskCanvas.height = mh;
+        const maskCtx = maskCanvas.getContext('2d');
+        const maskImgData = maskCtx.createImageData(mw, mh);
+        const md = maskImgData.data;
+
+        const refine = state.aiEdgeRefine / 100;
+        const lowCut = refine * 0.28;
+        const highCut = 1 - refine * 0.22;
+        const span = Math.max(0.05, highCut - lowCut);
+
+        for (let i = 0; i < mw * mh; i++) {
+          let v = maskFloat[i];
+          if (v < 0) v = 0;
+          else if (v > 1) v = 1;
+          if (refine > 0) {
+            v = Math.max(0, Math.min(1, (v - lowCut) / span));
+          }
+          const a = Math.round(v * 255);
+          const p = i * 4;
+          md[p] = a;
+          md[p + 1] = a;
+          md[p + 2] = a;
+          md[p + 3] = 255;
+        }
+        maskCtx.putImageData(maskImgData, 0, 0);
+
+        const fullMaskCanvas = document.createElement('canvas');
+        fullMaskCanvas.width = sw;
+        fullMaskCanvas.height = sh;
+        const fullMaskCtx = fullMaskCanvas.getContext('2d');
+        fullMaskCtx.imageSmoothingEnabled = true;
+        fullMaskCtx.imageSmoothingQuality = 'high';
+        fullMaskCtx.drawImage(maskCanvas, 0, 0, sw, sh);
+        maskCanvas.width = 0; maskCanvas.height = 0;
+
+        const fullMaskData = fullMaskCtx.getImageData(0, 0, sw, sh).data;
+        fullMaskCanvas.width = 0; fullMaskCanvas.height = 0;
+
+        const ctx = canvas.getContext('2d');
+        const srcImgData = ctx.getImageData(0, 0, sw, sh);
+        const sd = srcImgData.data;
+        for (let i = 0; i < sd.length; i += 4) {
+          const ma = fullMaskData[i];
+          sd[i + 3] = Math.round((sd[i + 3] * ma) / 255);
+        }
+        ctx.putImageData(srcImgData, 0, 0);
+      }
+
+      // ================================================================
+      // 4) Alpha-Safe Lanczos-3 & Filter Web Worker
+      // ================================================================
       const workerCode = `
         function lanczos(x) {
           if (x === 0) return 1;
@@ -1920,7 +2707,16 @@
         }
 
         function resizeLanczos3(src, sw, sh, dw, dh, onProgress) {
-          const tmp = new Uint8ClampedArray(dw * sh * 4);
+          const pmSrc = new Float32Array(sw * sh * 4);
+          for (let i = 0; i < src.length; i += 4) {
+            const a = src[i + 3] / 255;
+            pmSrc[i] = src[i] * a;
+            pmSrc[i + 1] = src[i + 1] * a;
+            pmSrc[i + 2] = src[i + 2] * a;
+            pmSrc[i + 3] = src[i + 3];
+          }
+
+          const tmp = new Float32Array(dw * sh * 4);
           const dst = new Uint8ClampedArray(dw * dh * 4);
           const rx = sw / dw;
           const ry = sh / dh;
@@ -1961,16 +2757,13 @@
               for (let i = 0; i < len; i++) {
                 const idx = rowOff + (left + i) * 4;
                 const wi = w[i];
-                r += src[idx] * wi;
-                g += src[idx + 1] * wi;
-                b += src[idx + 2] * wi;
-                a += src[idx + 3] * wi;
+                r += pmSrc[idx] * wi;
+                g += pmSrc[idx + 1] * wi;
+                b += pmSrc[idx + 2] * wi;
+                a += pmSrc[idx + 3] * wi;
               }
               const oi = outRow + dx * 4;
-              tmp[oi] = Math.max(0, Math.min(255, Math.round(r)));
-              tmp[oi + 1] = Math.max(0, Math.min(255, Math.round(g)));
-              tmp[oi + 2] = Math.max(0, Math.min(255, Math.round(b)));
-              tmp[oi + 3] = Math.max(0, Math.min(255, Math.round(a)));
+              tmp[oi] = r; tmp[oi + 1] = g; tmp[oi + 2] = b; tmp[oi + 3] = a;
             }
             if ((y & 31) === 0) onProgress(Math.round((y / sh) * 45));
           }
@@ -2001,32 +2794,46 @@
                 a += tmp[idx + 3] * wi;
               }
               const oi = outRow + x * 4;
-              dst[oi] = Math.max(0, Math.min(255, Math.round(r)));
-              dst[oi + 1] = Math.max(0, Math.min(255, Math.round(g)));
-              dst[oi + 2] = Math.max(0, Math.min(255, Math.round(b)));
-              dst[oi + 3] = Math.max(0, Math.min(255, Math.round(a)));
+              const ca = Math.max(0, Math.min(255, a));
+              if (ca > 1) {
+                const invA = 255 / ca;
+                dst[oi] = Math.max(0, Math.min(255, Math.round(r * invA)));
+                dst[oi + 1] = Math.max(0, Math.min(255, Math.round(g * invA)));
+                dst[oi + 2] = Math.max(0, Math.min(255, Math.round(b * invA)));
+                dst[oi + 3] = Math.round(ca);
+              } else {
+                dst[oi] = 0; dst[oi + 1] = 0; dst[oi + 2] = 0; dst[oi + 3] = 0;
+              }
             }
             if ((dy & 31) === 0) onProgress(45 + Math.round((dy / dh) * 40));
           }
           return dst;
         }
 
-        function boxBlur3(src, w, h) {
+        function boxBlur3AlphaAware(src, w, h) {
           const out = new Uint8ClampedArray(src.length);
           for (let y = 0; y < h; y++) {
             const y0 = Math.max(0, y - 1), y2 = Math.min(h - 1, y + 1);
             for (let x = 0; x < w; x++) {
+              const oi = (y * w + x) * 4;
+              if (src[oi + 3] === 0) { out[oi + 3] = 0; continue; }
               const x0 = Math.max(0, x - 1), x2 = Math.min(w - 1, x + 1);
-              let r = 0, g = 0, b = 0;
+              let r = 0, g = 0, b = 0, wsum = 0;
               for (let yy = y0; yy <= y2; yy++) {
                 for (let xx = x0; xx <= x2; xx++) {
                   const i = (yy * w + xx) * 4;
-                  r += src[i]; g += src[i + 1]; b += src[i + 2];
+                  const aw = src[i + 3];
+                  if (aw > 0) {
+                    r += src[i] * aw; g += src[i + 1] * aw; b += src[i + 2] * aw; wsum += aw;
+                  }
                 }
               }
-              const cnt = (y2 - y0 + 1) * (x2 - x0 + 1);
-              const oi = (y * w + x) * 4;
-              out[oi] = r / cnt; out[oi + 1] = g / cnt; out[oi + 2] = b / cnt; out[oi + 3] = src[oi + 3];
+              if (wsum > 0) {
+                out[oi] = r / wsum; out[oi + 1] = g / wsum; out[oi + 2] = b / wsum;
+              } else {
+                out[oi] = src[oi]; out[oi + 1] = src[oi + 1]; out[oi + 2] = src[oi + 2];
+              }
+              out[oi + 3] = src[oi + 3];
             }
           }
           return out;
@@ -2037,9 +2844,10 @@
           if (denoise > 0) {
             const strength = (denoise / 100) * 0.65;
             const threshold = 18 + (denoise / 100) * 28;
-            const blur = boxBlur3(buf, w, h);
+            const blur = boxBlur3AlphaAware(buf, w, h);
             const out = new Uint8ClampedArray(buf.length);
             for (let i = 0; i < buf.length; i += 4) {
+              if (buf[i + 3] === 0) { out[i + 3] = 0; continue; }
               const dr = Math.abs(buf[i] - blur[i]);
               const dg = Math.abs(buf[i + 1] - blur[i + 1]);
               const db = Math.abs(buf[i + 2] - blur[i + 2]);
@@ -2053,10 +2861,11 @@
             buf = out;
           }
           if (sharpen > 0 || clarity > 0) {
-            const blur = boxBlur3(buf, w, h);
+            const blur = boxBlur3AlphaAware(buf, w, h);
             const amt = (sharpen / 100) * 1.35;
             const cl = (clarity / 100) * 0.45;
             for (let i = 0; i < buf.length; i += 4) {
+              if (buf[i + 3] === 0) continue;
               for (let c = 0; c < 3; c++) {
                 let v = buf[i + c];
                 if (amt > 0) v = v + (v - blur[i + c]) * amt;
@@ -2098,39 +2907,30 @@
         return new Promise((resolve, reject) => {
           const worker = new Worker(workerBlobUrl);
           worker.onmessage = (e) => {
-            if (e.data.type === 'progress') {
-              onProgress?.(e.data.progress);
-            } else if (e.data.type === 'done') {
-              worker.terminate();
-              resolve(e.data);
-            } else if (e.data.type === 'error') {
-              worker.terminate();
-              reject(new Error(e.data.message || '워커 처리 오류'));
-            }
+            if (e.data.type === 'progress') onProgress?.(e.data.progress);
+            else if (e.data.type === 'done') { worker.terminate(); resolve(e.data); }
+            else if (e.data.type === 'error') { worker.terminate(); reject(new Error(e.data.message || '워커 처리 오류')); }
           };
-          worker.onerror = (err) => {
-            worker.terminate();
-            reject(new Error(err.message || '이미지 처리 워커 오류'));
-          };
+          worker.onerror = (err) => { worker.terminate(); reject(new Error(err.message || '이미지 처리 워커 오류')); };
           worker.postMessage(payload, [payload.srcBuffer]);
         });
       }
 
-      function drawMultistepCanvas(bitmap, sw, sh, dw, dh, outCtx, format, bgColor, nearest) {
+      function drawMultistepCanvas(source, sw, sh, dw, dh, outCtx, format, bgColor, nearest) {
         if (format === 'image/jpeg') {
           outCtx.fillStyle = bgColor;
           outCtx.fillRect(0, 0, dw, dh);
         }
         if (nearest) {
           outCtx.imageSmoothingEnabled = false;
-          outCtx.drawImage(bitmap, 0, 0, dw, dh);
+          outCtx.drawImage(source, 0, 0, dw, dh);
           return;
         }
         if (dw > sw * 1.5 || dh > sh * 1.5) {
           let curCanvas = document.createElement('canvas');
           curCanvas.width = sw;
           curCanvas.height = sh;
-          curCanvas.getContext('2d').drawImage(bitmap, 0, 0);
+          curCanvas.getContext('2d').drawImage(source, 0, 0);
           let cw = sw, ch = sh;
           while (cw * 1.5 < dw || ch * 1.5 < dh) {
             const nw = Math.min(dw, Math.round(cw * 1.5));
@@ -2153,7 +2953,7 @@
         } else {
           outCtx.imageSmoothingEnabled = true;
           outCtx.imageSmoothingQuality = 'high';
-          outCtx.drawImage(bitmap, 0, 0, dw, dh);
+          outCtx.drawImage(source, 0, 0, dw, dh);
         }
       }
 
@@ -2198,11 +2998,8 @@
 
       async function processJob(job) {
         if (!job.origBlob) {
-          if (job.source === 'drive') {
-            await downloadDriveBlob(job);
-          } else {
-            throw new Error('원본 파일 데이터가 없습니다.');
-          }
+          if (job.source === 'drive') await downloadDriveBlob(job);
+          else throw new Error('원본 파일 데이터가 없습니다.');
         }
 
         job.status = 'processing';
@@ -2216,111 +3013,145 @@
         job.origWidth = sw;
         job.origHeight = sh;
 
-        const { dw, dh, cappedReason } = computeTargetDims(sw, sh);
-        if (cappedReason) {
-          toast(`${job.name}: ${cappedReason}으로 인해 ${dw}×${dh}로 자동 조정되었습니다.`, 'info');
-        }
-
-        const outPixels = dw * dh;
-        const hasFilters = state.sharpen > 0 || state.denoise > 0 || state.clarity > 0;
-        const useLanczosWorker =
-          (state.algo === 'lanczos3' && (dw !== sw || dh !== sh)) ||
-          (state.algo === 'smart' && (dw !== sw || dh !== sh) && outPixels <= WORKER_LANCZOS_LIMIT_PIXELS);
-
-        const outCanvas = document.createElement('canvas');
-        outCanvas.width = dw;
-        outCanvas.height = dh;
-        const outCtx = outCanvas.getContext('2d', { alpha: state.format !== 'image/jpeg' });
-
-        let workerDone = false;
-
-        if (useLanczosWorker || (hasFilters && outPixels <= 70_000_000)) {
-          try {
-            const doLanczos = useLanczosWorker;
-            const workW = doLanczos ? sw : dw;
-            const workH = doLanczos ? sh : dh;
-
-            const tmpCanvas = document.createElement('canvas');
-            tmpCanvas.width = workW;
-            tmpCanvas.height = workH;
-            const tmpCtx = tmpCanvas.getContext('2d');
-            drawMultistepCanvas(bitmap, sw, sh, workW, workH, tmpCtx, state.format, state.bgColor, state.algo === 'nearest');
-
-            const imgData = tmpCtx.getImageData(0, 0, workW, workH);
-            tmpCanvas.width = 0; tmpCanvas.height = 0;
-
-            job.statusText = doLanczos
-              ? `Lanczos-3 업스케일 중 (${dw}×${dh})...`
-              : `후처리 필터 적용 중 (${dw}×${dh})...`;
-            updateJobCardDOM(job);
-
-            const result = await runWorkerTask({
-              srcBuffer: imgData.data.buffer,
-              sw: workW,
-              sh: workH,
-              dw,
-              dh,
-              doLanczos,
-              sharpen: state.sharpen,
-              denoise: state.denoise,
-              clarity: state.clarity
-            }, (p) => {
-              job.progress = Math.max(10, Math.min(90, p));
-              job.statusText = `처리 중 (${dw}×${dh})... ${job.progress}%`;
-              updateJobCardDOM(job);
-            });
-
-            const outImgData = new ImageData(new Uint8ClampedArray(result.buffer), result.width, result.height);
-            outCtx.putImageData(outImgData, 0, 0);
-            workerDone = true;
-          } catch {
-            toast(`${job.name}: 초고해상도 메모리 보호를 위해 고속 다단계 보간으로 자동 전환했습니다.`, 'info');
-            workerDone = false;
-          }
-        }
-
-        if (!workerDone) {
-          job.statusText = `고속 다단계 업스케일 중 (${dw}×${dh})...`;
-          job.progress = 55;
-          updateJobCardDOM(job);
-          drawMultistepCanvas(bitmap, sw, sh, dw, dh, outCtx, state.format, state.bgColor, state.algo === 'nearest');
-        }
-
+        const workCanvas = document.createElement('canvas');
+        workCanvas.width = sw;
+        workCanvas.height = sh;
+        const workCtx = workCanvas.getContext('2d', { willReadFrequently: true });
+        workCtx.drawImage(bitmap, 0, 0);
         bitmap.close();
 
-        job.statusText = `파일 인코딩 중 (${dw}×${dh})...`;
-        job.progress = 94;
-        updateJobCardDOM(job);
+        try {
+          if (state.wmEnabled) {
+            job.statusText = '제미나이 워터마크 제거 중...';
+            job.progress = 18;
+            updateJobCardDOM(job);
+            await new Promise(r => setTimeout(r, 15));
+            removeGeminiWatermark(workCanvas);
+          }
 
-        const qParam = state.format === 'image/png' ? undefined : state.quality / 100;
-        const outBlob = await new Promise((resolve, reject) => {
-          outCanvas.toBlob((b) => {
-            if (b) resolve(b);
-            else reject(new Error(`이미지 인코딩 실패 (${dw}×${dh} — 해상도를 한 단계 낮춰 보세요)`));
-          }, state.format, qParam);
-        });
+          if (state.bgRemoveMode === 'ai') {
+            await removeAiBackground(workCanvas, (msg, pct) => {
+              job.statusText = msg;
+              job.progress = pct;
+              updateJobCardDOM(job);
+            });
+          } else if (state.bgRemoveMode === 'solid') {
+            job.statusText = '단색 배경 제거 중...';
+            job.progress = 42;
+            updateJobCardDOM(job);
+            await new Promise(r => setTimeout(r, 15));
+            removeSolidBackground(workCanvas);
+          }
 
-        outCanvas.width = 0;
-        outCanvas.height = 0;
+          const { dw, dh, cappedReason } = computeTargetDims(sw, sh);
+          if (cappedReason) {
+            toast(`${job.name}: ${cappedReason}으로 인해 ${dw}×${dh}로 자동 조정되었습니다.`, 'info');
+          }
 
-        if (job.outUrl) URL.revokeObjectURL(job.outUrl);
-        job.outBlob = outBlob;
-        job.outUrl = URL.createObjectURL(outBlob);
-        job.outName = buildOutputFileName(job.name);
-        job.outWidth = dw;
-        job.outHeight = dh;
-        job.settingsSig = getSettingsSignature();
-        job.needsReconvert = false;
-        job.uploadedId = null;
-        job.uploadedLink = null;
-        if (job.wasAutoUncheckedAfterUpload) {
-          job.selectedForUpload = true;
-          job.wasAutoUncheckedAfterUpload = false;
+          const outPixels = dw * dh;
+          const hasFilters = state.sharpen > 0 || state.denoise > 0 || state.clarity > 0;
+          const useLanczosWorker =
+            (state.algo === 'lanczos3' && (dw !== sw || dh !== sh)) ||
+            (state.algo === 'smart' && (dw !== sw || dh !== sh) && outPixels <= WORKER_LANCZOS_LIMIT_PIXELS);
+
+          const outCanvas = document.createElement('canvas');
+          outCanvas.width = dw;
+          outCanvas.height = dh;
+          const outCtx = outCanvas.getContext('2d', { alpha: state.format !== 'image/jpeg' });
+
+          let workerDone = false;
+
+          if (useLanczosWorker || (hasFilters && outPixels <= 70_000_000)) {
+            try {
+              const doLanczos = useLanczosWorker;
+              const ww = doLanczos ? sw : dw;
+              const wh = doLanczos ? sh : dh;
+
+              const tmpCanvas = document.createElement('canvas');
+              tmpCanvas.width = ww;
+              tmpCanvas.height = wh;
+              const tmpCtx = tmpCanvas.getContext('2d');
+              drawMultistepCanvas(workCanvas, sw, sh, ww, wh, tmpCtx, state.format, state.bgColor, state.algo === 'nearest');
+
+              const imgData = tmpCtx.getImageData(0, 0, ww, wh);
+              tmpCanvas.width = 0; tmpCanvas.height = 0;
+
+              job.statusText = doLanczos
+                ? `Lanczos-3 업스케일 중 (${dw}×${dh})...`
+                : `후처리 필터 적용 중 (${dw}×${dh})...`;
+              updateJobCardDOM(job);
+
+              const result = await runWorkerTask({
+                srcBuffer: imgData.data.buffer,
+                sw: ww,
+                sh: wh,
+                dw,
+                dh,
+                doLanczos,
+                sharpen: state.sharpen,
+                denoise: state.denoise,
+                clarity: state.clarity
+              }, (p) => {
+                job.progress = Math.max(55, Math.min(92, 50 + Math.round(p * 0.45)));
+                job.statusText = `업스케일/필터 처리 중 (${dw}×${dh})... ${job.progress}%`;
+                updateJobCardDOM(job);
+              });
+
+              const outImgData = new ImageData(new Uint8ClampedArray(result.buffer), result.width, result.height);
+              outCtx.putImageData(outImgData, 0, 0);
+              workerDone = true;
+            } catch {
+              toast(`${job.name}: 초고해상도 메모리 보호를 위해 고속 다단계 보간으로 자동 전환했습니다.`, 'info');
+              workerDone = false;
+            }
+          }
+
+          if (!workerDone) {
+            job.statusText = (dw !== sw || dh !== sh)
+              ? `고속 다단계 업스케일 중 (${dw}×${dh})...`
+              : `렌더링 중 (${dw}×${dh})...`;
+            job.progress = 85;
+            updateJobCardDOM(job);
+            drawMultistepCanvas(workCanvas, sw, sh, dw, dh, outCtx, state.format, state.bgColor, state.algo === 'nearest');
+          }
+
+          job.statusText = `파일 인코딩 중 (${dw}×${dh})...`;
+          job.progress = 94;
+          updateJobCardDOM(job);
+
+          const qParam = state.format === 'image/png' ? undefined : state.quality / 100;
+          const outBlob = await new Promise((resolve, reject) => {
+            outCanvas.toBlob((b) => {
+              if (b) resolve(b);
+              else reject(new Error(`이미지 인코딩 실패 (${dw}×${dh} — 해상도를 한 단계 낮춰 보세요)`));
+            }, state.format, qParam);
+          });
+
+          outCanvas.width = 0;
+          outCanvas.height = 0;
+
+          if (job.outUrl) URL.revokeObjectURL(job.outUrl);
+          job.outBlob = outBlob;
+          job.outUrl = URL.createObjectURL(outBlob);
+          job.outName = buildOutputFileName(job.name);
+          job.outWidth = dw;
+          job.outHeight = dh;
+          job.settingsSig = getSettingsSignature();
+          job.needsReconvert = false;
+          job.uploadedId = null;
+          job.uploadedLink = null;
+          if (job.wasAutoUncheckedAfterUpload) {
+            job.selectedForUpload = true;
+            job.wasAutoUncheckedAfterUpload = false;
+          }
+          job.status = 'converted';
+          job.progress = 100;
+          job.statusText = `변환 완료 (${dw}×${dh})`;
+          renderQueue();
+        } finally {
+          workCanvas.width = 0;
+          workCanvas.height = 0;
         }
-        job.status = 'converted';
-        job.progress = 100;
-        job.statusText = `변환 완료 (${dw}×${dh})`;
-        renderQueue();
       }
 
       async function uploadJobToDrive(job) {
@@ -2509,7 +3340,6 @@
           const srcTag = job.source === 'drive'
             ? '<span class="tag tag-drive">Drive</span>'
             : '<span class="tag tag-local">로컬</span>';
-
           const selTag = job.selectedForUpload
             ? '<span class="tag tag-selected">업로드 선택됨</span>'
             : '';
@@ -2622,7 +3452,6 @@
         } else if (!doConvert && doUpload) {
           targetJobs = state.jobs.filter(j => j.selectedForUpload && j.outBlob && !j.needsReconvert);
         } else {
-          // Convert only: prioritize pending/stale/error jobs; if all are up-to-date, reconvert all
           const pending = state.jobs.filter(j => !j.outBlob || j.needsReconvert || j.status === 'error');
           targetJobs = pending.length ? pending : [...state.jobs];
         }
@@ -2644,9 +3473,7 @@
           try {
             if (doConvert) {
               const needsWork = !doUpload || !job.outBlob || job.needsReconvert || job.status === 'error';
-              if (needsWork) {
-                await processJob(job);
-              }
+              if (needsWork) await processJob(job);
             }
             if (doUpload && job.outBlob && !job.needsReconvert) {
               await uploadJobToDrive(job);
