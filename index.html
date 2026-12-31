@@ -850,7 +850,7 @@
         <label id="wmToggleBox" class="switch-row" for="wmEnabled">
           <div>
             <div class="switch-title">제미나이 워터마크 제거</div>
-            <div class="switch-desc">우측 하단 별 아이콘 자동 복원 (업스케일 전 처리)</div>
+            <div class="switch-desc">별 모양 정밀 감지 + 주변 질감 합성 복원 (흐림 없음)</div>
           </div>
           <span class="switch">
             <input id="wmEnabled" type="checkbox" />
@@ -860,23 +860,31 @@
 
         <div id="wmOptionsBox" class="sub-box hidden">
           <div class="field">
-            <label class="field-label" for="wmPresetSelect"><span>워터마크 위치 기준</span></label>
+            <label class="field-label" for="wmPresetSelect"><span>복원 방식 &amp; 위치 탐색</span></label>
             <select id="wmPresetSelect">
-              <option value="gemini_auto">제미나이 원본 표준 (해상도별 자동)</option>
-              <option value="proportional">비율 기반 (크기 변경된 이미지용)</option>
-              <option value="corner_wide">우측 하단 모서리 넓게 덮기</option>
+              <option value="star_auto">별 모양 자동 탐색 + 질감 합성 (추천)</option>
+              <option value="gemini_fixed">제미나이 표준 위치 + 별 모양 질감 합성</option>
+              <option value="corner_patch">우측 하단 영역 질감 합성 (비표준/로고용)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="wmPatchSelect"><span>질감 샘플 패치 크기</span></label>
+            <select id="wmPatchSelect">
+              <option value="auto">자동 맞춤 (추천)</option>
+              <option value="fine">세밀하게 (미세 입자·종이·피부)</option>
+              <option value="wide">넓게 (대리석 결·큰 그림자·패턴)</option>
             </select>
           </div>
           <div class="field">
             <div class="field-label">
-              <span>제거 영역 크기</span>
-              <span id="wmSizeVal" class="field-value">115%</span>
+              <span>별 마스크 크기</span>
+              <span id="wmSizeVal" class="field-value">100%</span>
             </div>
-            <input id="wmSizeRange" type="range" min="60" max="200" value="115" />
+            <input id="wmSizeRange" type="range" min="70" max="170" value="100" />
           </div>
-          <div class="field">
+          <div id="wmMarginField" class="field hidden">
             <div class="field-label">
-              <span>모서리 여백 미세조정</span>
+              <span>모서리 여백 미세조정 (고정 위치용)</span>
               <span id="wmMarginVal" class="field-value">100%</span>
             </div>
             <input id="wmMarginRange" type="range" min="0" max="180" value="100" />
@@ -1221,6 +1229,7 @@
           <button type="button" class="btn btn-xs zoom-btn" data-zoom="1.5">150%</button>
           <button type="button" class="btn btn-xs zoom-btn" data-zoom="2">200%</button>
           <button type="button" class="btn btn-xs zoom-btn" data-zoom="3">300%</button>
+          <button id="btnFocusCorner" type="button" class="btn btn-xs btn-sky" title="워터마크 위치(우측 하단) 바로 확대">우하단 확대</button>
           <button id="btnCloseCompare" type="button" class="btn btn-xs btn-danger">닫기</button>
         </div>
       </div>
@@ -1272,8 +1281,9 @@
         destFolder: { id: 'root', name: '내 드라이브 (루트)' },
         // Edit settings (Watermark & Cutout)
         wmEnabled: false,
-        wmPreset: 'gemini_auto',
-        wmSizePct: 115,
+        wmPreset: 'star_auto',
+        wmPatchMode: 'auto',
+        wmSizePct: 100,
         wmMarginPct: 100,
         bgRemoveMode: 'none', // none | ai | solid
         aiModelKey: 'rmbg14', // rmbg14 | modnet
@@ -1335,6 +1345,8 @@
         wmEnabled: $('wmEnabled'),
         wmOptionsBox: $('wmOptionsBox'),
         wmPresetSelect: $('wmPresetSelect'),
+        wmPatchSelect: $('wmPatchSelect'),
+        wmMarginField: $('wmMarginField'),
         wmSizeRange: $('wmSizeRange'),
         wmSizeVal: $('wmSizeVal'),
         wmMarginRange: $('wmMarginRange'),
@@ -1419,6 +1431,7 @@
         compareDivider: $('compareDivider'),
         compareSlider: $('compareSlider'),
         comparePercent: $('comparePercent'),
+        btnFocusCorner: $('btnFocusCorner'),
         btnCloseCompare: $('btnCloseCompare'),
         toastWrap: $('toastWrap')
       };
@@ -1458,6 +1471,7 @@
         return JSON.stringify({
           wm: state.wmEnabled,
           wmp: state.wmPreset,
+          wmpm: state.wmPatchMode,
           wms: state.wmSizePct,
           wmm: state.wmMarginPct,
           bgr: state.bgRemoveMode,
@@ -2005,6 +2019,8 @@
         el.wmToggleBox.classList.toggle('active', state.wmEnabled);
         el.wmOptionsBox.classList.toggle('hidden', !state.wmEnabled);
         el.wmPresetSelect.value = state.wmPreset;
+        el.wmPatchSelect.value = state.wmPatchMode;
+        el.wmMarginField.classList.toggle('hidden', state.wmPreset === 'star_auto');
         el.wmSizeRange.value = String(state.wmSizePct);
         el.wmSizeVal.textContent = `${state.wmSizePct}%`;
         el.wmMarginRange.value = String(state.wmMarginPct);
@@ -2082,6 +2098,7 @@
 
       el.wmEnabled.addEventListener('change', (e) => { state.wmEnabled = e.target.checked; onSettingsChanged(); });
       el.wmPresetSelect.addEventListener('change', (e) => { state.wmPreset = e.target.value; onSettingsChanged(); });
+      el.wmPatchSelect.addEventListener('change', (e) => { state.wmPatchMode = e.target.value; onSettingsChanged(); });
       el.wmSizeRange.addEventListener('input', (e) => { state.wmSizePct = Number(e.target.value); onSettingsChanged(); });
       el.wmMarginRange.addEventListener('input', (e) => { state.wmMarginPct = Number(e.target.value); onSettingsChanged(); });
 
@@ -2108,8 +2125,9 @@
 
       el.btnResetEdit.addEventListener('click', () => {
         state.wmEnabled = false;
-        state.wmPreset = 'gemini_auto';
-        state.wmSizePct = 115;
+        state.wmPreset = 'star_auto';
+        state.wmPatchMode = 'auto';
+        state.wmSizePct = 100;
         state.wmMarginPct = 100;
         state.bgRemoveMode = 'none';
         onSettingsChanged();
@@ -2257,163 +2275,40 @@
       });
 
       // ================================================================
-      // 1) Gemini Bottom-Right Watermark Removal (Harmonic SOR Inpainting)
+      // 1) Gemini Watermark Removal (Auto Star Detection + Content-Aware Texture Synthesis in Web Worker)
       // ================================================================
-      function removeGeminiWatermark(canvas) {
+      async function removeGeminiWatermark(canvas, onProgress) {
         const w = canvas.width;
         const h = canvas.height;
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-        let baseSize = 48;
-        let baseMargin = 32;
-        if (state.wmPreset === 'gemini_auto') {
-          if (w > 1024 && h > 1024) { baseSize = 96; baseMargin = 64; }
-          else { baseSize = 48; baseMargin = 32; }
-        } else if (state.wmPreset === 'proportional') {
-          const m = Math.min(w, h);
-          baseSize = Math.max(28, Math.round(m * 0.072));
-          baseMargin = Math.max(12, Math.round(m * 0.038));
-        } else {
-          const m = Math.min(w, h);
-          baseSize = Math.max(44, Math.round(m * 0.11));
-          baseMargin = Math.max(6, Math.round(m * 0.015));
-        }
+        // Extract bottom-right search/synthesis ROI (keeps worker payload lightweight even for 4K images)
+        const minSide = Math.min(w, h);
+        const roiSize = Math.min(minSide, Math.max(240, Math.min(540, Math.round(minSide * 0.30))));
+        const rx0 = Math.max(0, w - roiSize);
+        const ry0 = Math.max(0, h - roiSize);
+        const rw = w - rx0;
+        const rh = h - ry0;
+        if (rw < 40 || rh < 40) return;
 
-        const size = Math.max(16, Math.round(baseSize * (state.wmSizePct / 100)));
-        const margin = Math.max(0, Math.round(baseMargin * (state.wmMarginPct / 100)));
+        const roiImgData = ctx.getImageData(rx0, ry0, rw, rh);
+        const result = await runWorkerTask({
+          task: 'watermark',
+          srcBuffer: roiImgData.data.buffer,
+          rw,
+          rh,
+          fullW: w,
+          fullH: h,
+          preset: state.wmPreset,
+          patchMode: state.wmPatchMode,
+          sizePct: state.wmSizePct,
+          marginPct: state.wmMarginPct
+        }, (p, msg) => {
+          onProgress?.(msg || `워터마크 정밀 질감 복원 중... ${p}%`, Math.max(10, Math.min(35, 10 + Math.round(p * 0.25))));
+        });
 
-        const cx = Math.max(size / 2, Math.min(w - 1, w - margin - baseSize * 0.5));
-        const cy = Math.max(size / 2, Math.min(h - 1, h - margin - baseSize * 0.5));
-        const radius = size * 0.54;
-        const pad = Math.max(16, Math.round(radius * 0.65));
-
-        const x0 = Math.max(0, Math.floor(cx - radius - pad));
-        const y0 = Math.max(0, Math.floor(cy - radius - pad));
-        const x1 = Math.min(w - 1, Math.ceil(cx + radius + pad));
-        const y1 = Math.min(h - 1, Math.ceil(cy + radius + pad));
-        const pw = x1 - x0 + 1;
-        const ph = y1 - y0 + 1;
-        if (pw < 8 || ph < 8) return;
-
-        const imgData = ctx.getImageData(x0, y0, pw, ph);
-        const data = imgData.data;
-        const mask = new Uint8Array(pw * ph);
-        const lcx = cx - x0;
-        const lcy = cy - y0;
-        const r2 = radius * radius;
-        const wideCorner = state.wmPreset === 'corner_wide';
-
-        for (let y = 0; y < ph; y++) {
-          for (let x = 0; x < pw; x++) {
-            const dx = x - lcx;
-            const dy = y - lcy;
-            let inside = (dx * dx + dy * dy) <= r2;
-            if (wideCorner && x >= lcx - radius * 0.9 && y >= lcy - radius * 0.9) {
-              inside = true;
-            }
-            if (inside) mask[y * pw + x] = 1;
-          }
-        }
-
-        const ringPts = [];
-        for (let y = 0; y < ph; y++) {
-          for (let x = 0; x < pw; x++) {
-            const idx = y * pw + x;
-            if (mask[idx]) continue;
-            const near =
-              (x > 0 && mask[idx - 1]) || (x < pw - 1 && mask[idx + 1]) ||
-              (y > 0 && mask[idx - pw]) || (y < ph - 1 && mask[idx + pw]);
-            if (near) {
-              const p = idx * 4;
-              ringPts.push(x, y, data[p], data[p + 1], data[p + 2]);
-            }
-          }
-        }
-        if (ringPts.length === 0) return;
-
-        let noiseSum = 0, noiseCnt = 0;
-        for (let y = 1; y < ph - 1; y++) {
-          for (let x = 1; x < pw - 1; x++) {
-            const idx = y * pw + x;
-            if (mask[idx]) continue;
-            const p = idx * 4;
-            const pR = (idx + 1) * 4;
-            const pD = (idx + pw) * 4;
-            if (!mask[idx + 1] && !mask[idx + pw]) {
-              const d = Math.abs(data[p] - data[pR]) + Math.abs(data[p] - data[pD]);
-              noiseSum += d * 0.5;
-              noiseCnt++;
-            }
-          }
-        }
-        const grainAmp = noiseCnt > 0 ? Math.min(7, (noiseSum / noiseCnt) * 0.32) : 0;
-
-        const rBuf = new Float32Array(pw * ph);
-        const gBuf = new Float32Array(pw * ph);
-        const bBuf = new Float32Array(pw * ph);
-        for (let i = 0; i < pw * ph; i++) {
-          const p = i * 4;
-          rBuf[i] = data[p];
-          gBuf[i] = data[p + 1];
-          bBuf[i] = data[p + 2];
-        }
-
-        const step = Math.max(1, Math.floor((ringPts.length / 5) / 64)) * 5;
-        for (let y = 0; y < ph; y++) {
-          for (let x = 0; x < pw; x++) {
-            const idx = y * pw + x;
-            if (!mask[idx]) continue;
-            let sr = 0, sg = 0, sb = 0, sw = 0;
-            for (let k = 0; k < ringPts.length; k += step) {
-              const dx = x - ringPts[k];
-              const dy = y - ringPts[k + 1];
-              const wgt = 1 / (dx * dx + dy * dy + 1);
-              sr += ringPts[k + 2] * wgt;
-              sg += ringPts[k + 3] * wgt;
-              sb += ringPts[k + 4] * wgt;
-              sw += wgt;
-            }
-            if (sw > 0) {
-              rBuf[idx] = sr / sw;
-              gBuf[idx] = sg / sw;
-              bBuf[idx] = sb / sw;
-            }
-          }
-        }
-
-        const omega = 1.72;
-        const iterations = 90;
-        for (let it = 0; it < iterations; it++) {
-          for (let y = 0; y < ph; y++) {
-            for (let x = 0; x < pw; x++) {
-              const idx = y * pw + x;
-              if (!mask[idx]) continue;
-              let cnt = 0, ar = 0, ag = 0, ab = 0;
-              if (x > 0) { ar += rBuf[idx - 1]; ag += gBuf[idx - 1]; ab += bBuf[idx - 1]; cnt++; }
-              if (x < pw - 1) { ar += rBuf[idx + 1]; ag += gBuf[idx + 1]; ab += bBuf[idx + 1]; cnt++; }
-              if (y > 0) { ar += rBuf[idx - pw]; ag += gBuf[idx - pw]; ab += bBuf[idx - pw]; cnt++; }
-              if (y < ph - 1) { ar += rBuf[idx + pw]; ag += gBuf[idx + pw]; ab += bBuf[idx + pw]; cnt++; }
-              if (cnt > 0) {
-                rBuf[idx] += omega * (ar / cnt - rBuf[idx]);
-                gBuf[idx] += omega * (ag / cnt - gBuf[idx]);
-                bBuf[idx] += omega * (ab / cnt - bBuf[idx]);
-              }
-            }
-          }
-        }
-
-        for (let y = 0; y < ph; y++) {
-          for (let x = 0; x < pw; x++) {
-            const idx = y * pw + x;
-            if (!mask[idx]) continue;
-            const p = idx * 4;
-            const n = grainAmp > 0 ? ((Math.random() - 0.5) * 2 * grainAmp) : 0;
-            data[p] = Math.max(0, Math.min(255, Math.round(rBuf[idx] + n)));
-            data[p + 1] = Math.max(0, Math.min(255, Math.round(gBuf[idx] + n)));
-            data[p + 2] = Math.max(0, Math.min(255, Math.round(bBuf[idx] + n)));
-          }
-        }
-        ctx.putImageData(imgData, x0, y0);
+        const outData = new ImageData(new Uint8ClampedArray(result.buffer), rw, rh);
+        ctx.putImageData(outData, rx0, ry0);
       }
 
       // ================================================================
@@ -2880,8 +2775,551 @@
           return buf;
         }
 
+        function separableBoxBlurGray(gray, w, h, r) {
+          const tmp = new Float32Array(w * h);
+          const out = new Float32Array(w * h);
+          const inv = 1 / (2 * r + 1);
+          for (let y = 0; y < h; y++) {
+            const row = y * w;
+            let sum = 0;
+            for (let k = -r; k <= r; k++) sum += gray[row + Math.max(0, Math.min(w - 1, k))];
+            for (let x = 0; x < w; x++) {
+              tmp[row + x] = sum * inv;
+              const addX = Math.min(w - 1, x + r + 1);
+              const subX = Math.max(0, x - r);
+              sum += gray[row + addX] - gray[row + subX];
+            }
+          }
+          for (let x = 0; x < w; x++) {
+            let sum = 0;
+            for (let k = -r; k <= r; k++) sum += tmp[Math.max(0, Math.min(h - 1, k)) * w + x];
+            for (let y = 0; y < h; y++) {
+              out[y * w + x] = sum * inv;
+              const addY = Math.min(h - 1, y + r + 1);
+              const subY = Math.max(0, y - r);
+              sum += tmp[addY * w + x] - tmp[subY * w + x];
+            }
+          }
+          return out;
+        }
+
+        function detectStarInRoi(rgba, rw, rh, fullW, fullH) {
+          // Downscale ROI by 2x if large so multi-scale detection takes <15ms
+          const ds = (rw > 320 || rh > 320) ? 2 : 1;
+          const dw = Math.floor(rw / ds);
+          const dh = Math.floor(rh / ds);
+          const gray = new Float32Array(dw * dh);
+          for (let y = 0; y < dh; y++) {
+            const sy = y * ds;
+            for (let x = 0; x < dw; x++) {
+              const p = (sy * rw + x * ds) * 4;
+              gray[y * dw + x] = 0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2];
+            }
+          }
+
+          const blurR = Math.max(8, Math.min(26, Math.round(Math.min(dw, dh) * 0.11)));
+          const bg = separableBoxBlurGray(gray, dw, dh, blurR);
+          const resid = new Float32Array(dw * dh);
+          for (let i = 0; i < dw * dh; i++) {
+            const diff = gray[i] - bg[i];
+            // Positive residual weighted heavily (white Gemini sparkle), slight abs for dark halo
+            resid[i] = diff > 0 ? diff : Math.abs(diff) * 0.22;
+          }
+
+          // Standard Gemini expected center & radius in ROI coords
+          const stdSize = (fullW > 1024 && fullH > 1024) ? 96 : 48;
+          const stdMargin = (fullW > 1024 && fullH > 1024) ? 64 : 32;
+          const stdCx = (rw - stdMargin - stdSize * 0.5) / ds;
+          const stdCy = (rh - stdMargin - stdSize * 0.5) / ds;
+          const stdR = (stdSize * 0.5) / ds;
+
+          // Candidate radii spanning standard and proportionally scaled sparkles
+          const minFull = Math.min(fullW, fullH);
+          const rawRadii = [
+            stdR,
+            stdR * 0.72,
+            stdR * 1.25,
+            (minFull * 0.024) / ds,
+            (minFull * 0.035) / ds,
+            (minFull * 0.048) / ds
+          ];
+          const radii = [];
+          for (let i = 0; i < rawRadii.length; i++) {
+            const rr = Math.round(rawRadii[i]);
+            if (rr >= 8 && rr <= Math.floor(Math.min(dw, dh) * 0.28)) {
+              if (!radii.some(v => Math.abs(v - rr) <= 2)) radii.push(rr);
+            }
+          }
+          if (radii.length === 0) radii.push(Math.max(8, Math.round(stdR)));
+
+          // Search region: lower-right quadrant of ROI
+          const sx0 = Math.max(8, Math.floor(dw * 0.30));
+          const sy0 = Math.max(8, Math.floor(dh * 0.30));
+
+          let bestScore = -1e9;
+          let bestX = stdCx, bestY = stdCy, bestR = stdR;
+
+          for (let ri = 0; ri < radii.length; ri++) {
+            const R = radii[ri];
+            const kSize = 2 * R + 1;
+            const kx = [];
+            const ky = [];
+            const kw = [];
+            let posSum = 0, ringCnt = 0;
+            const tmpFlags = new Int8Array(kSize * kSize);
+            const tmpVals = new Float32Array(kSize * kSize);
+
+            for (let dy = -R; dy <= R; dy++) {
+              for (let dx = -R; dx <= R; dx++) {
+                const sd = Math.pow(Math.abs(dx) / R + 1e-6, 0.48) + Math.pow(Math.abs(dy) / R + 1e-6, 0.48);
+                const ii = (dy + R) * kSize + (dx + R);
+                if (sd <= 1.0) {
+                  const v = Math.min(1.0, (1.0 - sd) * 2.2);
+                  tmpFlags[ii] = 1;
+                  tmpVals[ii] = v;
+                  posSum += v;
+                } else if (sd > 1.06 && sd < 1.52) {
+                  tmpFlags[ii] = -1;
+                  ringCnt++;
+                }
+              }
+            }
+            const negW = ringCnt > 0 ? -(posSum / ringCnt) : 0;
+            let kNormSq = 0;
+            // Subsample kernel points if large for extra speed
+            const kStep = R > 26 ? 2 : 1;
+            for (let dy = -R; dy <= R; dy += kStep) {
+              for (let dx = -R; dx <= R; dx += kStep) {
+                const ii = (dy + R) * kSize + (dx + R);
+                const fl = tmpFlags[ii];
+                if (fl === 1) {
+                  const wv = tmpVals[ii];
+                  kx.push(dx); ky.push(dy); kw.push(wv);
+                  kNormSq += wv * wv;
+                } else if (fl === -1) {
+                  kx.push(dx); ky.push(dy); kw.push(negW);
+                  kNormSq += negW * negW;
+                }
+              }
+            }
+            const invNorm = 1 / (Math.sqrt(kNormSq) + 1e-6);
+            const kLen = kx.length;
+
+            const minX = Math.max(R, sx0);
+            const maxX = Math.min(dw - R - 1, dw - Math.max(4, Math.floor(R * 0.4)));
+            const minY = Math.max(R, sy0);
+            const maxY = Math.min(dh - R - 1, dh - Math.max(4, Math.floor(R * 0.4)));
+            const stepXY = 2;
+
+            for (let y = minY; y <= maxY; y += stepXY) {
+              for (let x = minX; x <= maxX; x += stepXY) {
+                let acc = 0;
+                for (let k = 0; k < kLen; k++) {
+                  acc += resid[(y + ky[k]) * dw + (x + kx[k])] * kw[k];
+                }
+                // Gentle spatial prior toward bottom-right corner
+                const cornerBias = 1 + 0.14 * ((x / dw) * (y / dh));
+                const score = acc * invNorm * cornerBias;
+                if (score > bestScore) {
+                  bestScore = score;
+                  bestX = x;
+                  bestY = y;
+                  bestR = R;
+                }
+              }
+            }
+          }
+
+          // Only accept detected location if correlation signal is meaningful; else fallback to standard Gemini spot
+          const confident = bestScore > 75;
+          if (confident) {
+            return { cx: bestX * ds, cy: bestY * ds, radius: bestR * ds, detected: true };
+          }
+          return { cx: stdCx * ds, cy: stdCy * ds, radius: stdR * ds, detected: false };
+        }
+
+        function contentAwareInpaint(rgba, w, h, mask, patchHalf, onProgress) {
+          const N = w * h;
+          const workR = new Float32Array(N);
+          const workG = new Float32Array(N);
+          const workB = new Float32Array(N);
+          const origR = new Float32Array(N);
+          const origG = new Float32Array(N);
+          const origB = new Float32Array(N);
+
+          let holeCount = 0;
+          const filled = new Uint8Array(N);
+          const conf = new Float32Array(N);
+
+          for (let i = 0; i < N; i++) {
+            const p = i * 4;
+            workR[i] = origR[i] = rgba[p];
+            workG[i] = origG[i] = rgba[p + 1];
+            workB[i] = origB[i] = rgba[p + 2];
+            if (mask[i]) {
+              holeCount++;
+              filled[i] = 0;
+              conf[i] = 0;
+            } else {
+              filled[i] = 1;
+              conf[i] = 1;
+            }
+          }
+          if (holeCount === 0) return;
+
+          const p = patchHalf;
+          // Build integral image of mask to identify completely clean source patch centers (2p+1)x(2p+1)
+          const strideI = w + 1;
+          const integ = new Int32Array((w + 1) * (h + 1));
+          for (let y = 0; y < h; y++) {
+            let rowSum = 0;
+            for (let x = 0; x < w; x++) {
+              rowSum += mask[y * w + x];
+              integ[(y + 1) * strideI + (x + 1)] = integ[y * strideI + (x + 1)] + rowSum;
+            }
+          }
+          const validSrc = new Uint8Array(N);
+          for (let y = p; y < h - p; y++) {
+            const y0 = y - p, y1 = y + p + 1;
+            for (let x = p; x < w - p; x++) {
+              const x0 = x - p, x1 = x + p + 1;
+              const s = integ[y1 * strideI + x1] - integ[y0 * strideI + x1] - integ[y1 * strideI + x0] + integ[y0 * strideI + x0];
+              if (s === 0) validSrc[y * w + x] = 1;
+            }
+          }
+
+          const totalHoles = holeCount;
+          const searchRad = Math.max(72, Math.min(180, p * 12));
+          const coarseStep = p >= 9 ? 3 : 2;
+          const maxSteps = 450;
+
+          // Reusable buffers for known pixel offsets in target patch
+          const maxPatchArea = (2 * p + 1) * (2 * p + 1);
+          const kDy = new Int16Array(maxPatchArea);
+          const kDx = new Int16Array(maxPatchArea);
+          const kTR = new Float32Array(maxPatchArea);
+          const kTG = new Float32Array(maxPatchArea);
+          const kTB = new Float32Array(maxPatchArea);
+
+          let step = 0;
+          while (holeCount > 0 && step < maxSteps) {
+            step++;
+            let bestPrio = -1;
+            let bestQ = -1;
+
+            // Find boundary pixels and compute Criminisi priority P(q) = C(q) * (D(q) + 0.05)
+            for (let y = 0; y < h; y++) {
+              const row = y * w;
+              for (let x = 0; x < w; x++) {
+                const idx = row + x;
+                if (filled[idx]) continue;
+                const isBoundary =
+                  (x > 0 && filled[idx - 1]) || (x < w - 1 && filled[idx + 1]) ||
+                  (y > 0 && filled[idx - w]) || (y < h - 1 && filled[idx + w]);
+                if (!isBoundary) continue;
+
+                // Confidence C(q) over patch window
+                const ya = Math.max(0, y - p), yb = Math.min(h - 1, y + p);
+                const xa = Math.max(0, x - p), xb = Math.min(w - 1, x + p);
+                let cSum = 0, cCnt = 0;
+                for (let yy = ya; yy <= yb; yy++) {
+                  const rOff = yy * w;
+                  for (let xx = xa; xx <= xb; xx++) {
+                    cSum += conf[rOff + xx];
+                    cCnt++;
+                  }
+                }
+                const cVal = cCnt > 0 ? cSum / cCnt : 0;
+
+                // Boundary normal from filled mask
+                const nx0 = (x < w - 1 ? filled[idx + 1] : 1) - (x > 0 ? filled[idx - 1] : 1);
+                const ny0 = (y < h - 1 ? filled[idx + w] : 1) - (y > 0 ? filled[idx - w] : 1);
+                const nLen = Math.hypot(nx0, ny0) + 1e-6;
+                const nx = nx0 / nLen;
+                const ny = ny0 / nLen;
+
+                // Strongest local isophote hitting the boundary (preserves shadow & stone lines!)
+                let maxIso = 0.01;
+                for (let dy = -1; dy <= 1; dy++) {
+                  const yy = y + dy;
+                  if (yy < 1 || yy >= h - 1) continue;
+                  for (let dx = -1; dx <= 1; dx++) {
+                    const xx = x + dx;
+                    if (xx < 1 || xx >= w - 1) continue;
+                    const ii = yy * w + xx;
+                    if (filled[ii] && filled[ii - 1] && filled[ii + 1] && filled[ii - w] && filled[ii + w]) {
+                      const gx = ((workR[ii + 1] - workR[ii - 1]) + (workG[ii + 1] - workG[ii - 1]) + (workB[ii + 1] - workB[ii - 1])) / 6;
+                      const gy = ((workR[ii + w] - workR[ii - w]) + (workG[ii + w] - workG[ii - w]) + (workB[ii + w] - workB[ii - w])) / 6;
+                      const iso = Math.abs(-gy * nx + gx * ny) / 255;
+                      if (iso > maxIso) maxIso = iso;
+                    }
+                  }
+                }
+
+                const prio = cVal * (maxIso + 0.05);
+                if (prio > bestPrio) {
+                  bestPrio = prio;
+                  bestQ = idx;
+                }
+              }
+            }
+
+            if (bestQ < 0) break;
+            const qy = (bestQ / w) | 0;
+            const qx = bestQ - qy * w;
+
+            const dy0 = -Math.min(p, qy);
+            const dy1 = Math.min(p, h - 1 - qy);
+            const dx0 = -Math.min(p, qx);
+            const dx1 = Math.min(p, w - 1 - qx);
+
+            // Pack known pixels in target patch for cache-friendly early-exit SSD search
+            let kCount = 0;
+            for (let dy = dy0; dy <= dy1; dy++) {
+              const rOff = (qy + dy) * w;
+              for (let dx = dx0; dx <= dx1; dx++) {
+                const ii = rOff + (qx + dx);
+                if (filled[ii]) {
+                  kDy[kCount] = dy;
+                  kDx[kCount] = dx;
+                  kTR[kCount] = workR[ii];
+                  kTG[kCount] = workG[ii];
+                  kTB[kCount] = workB[ii];
+                  kCount++;
+                }
+              }
+            }
+            if (kCount === 0) break;
+
+            const syMin = Math.max(p, qy - searchRad);
+            const syMax = Math.min(h - p - 1, qy + searchRad);
+            const sxMin = Math.max(p, qx - searchRad);
+            const sxMax = Math.min(w - p - 1, qx + searchRad);
+            const distWeight = 0.005 * 3 * kCount;
+
+            let bestCost = 1e30;
+            let bestSy = -1, bestSx = -1;
+
+            // Stage 1: Coarse search with early exit
+            for (let sy = syMin; sy <= syMax; sy += coarseStep) {
+              const sRow = sy * w;
+              const dsy = sy - qy;
+              for (let sx = sxMin; sx <= sxMax; sx += coarseStep) {
+                if (!validSrc[sRow + sx]) continue;
+                const dsx = sx - qx;
+                let cost = (dsy * dsy + dsx * dsx) * distWeight;
+                if (cost >= bestCost) continue;
+                for (let k = 0; k < kCount; k++) {
+                  const si = (sy + kDy[k]) * w + (sx + kDx[k]);
+                  const dr = workR[si] - kTR[k];
+                  const dg = workG[si] - kTG[k];
+                  const db = workB[si] - kTB[k];
+                  cost += dr * dr + dg * dg + db * db;
+                  if (cost >= bestCost) break;
+                }
+                if (cost < bestCost) {
+                  bestCost = cost;
+                  bestSy = sy;
+                  bestSx = sx;
+                }
+              }
+            }
+
+            // Stage 2: Fine 1px refinement around best coarse match
+            if (bestSy >= 0) {
+              const fy0 = Math.max(p, bestSy - coarseStep + 1);
+              const fy1 = Math.min(h - p - 1, bestSy + coarseStep - 1);
+              const fx0 = Math.max(p, bestSx - coarseStep + 1);
+              const fx1 = Math.min(w - p - 1, bestSx + coarseStep - 1);
+              for (let sy = fy0; sy <= fy1; sy++) {
+                const sRow = sy * w;
+                const dsy = sy - qy;
+                for (let sx = fx0; sx <= fx1; sx++) {
+                  if (!validSrc[sRow + sx]) continue;
+                  const dsx = sx - qx;
+                  let cost = (dsy * dsy + dsx * dsx) * distWeight;
+                  if (cost >= bestCost) continue;
+                  for (let k = 0; k < kCount; k++) {
+                    const si = (sy + kDy[k]) * w + (sx + kDx[k]);
+                    const dr = workR[si] - kTR[k];
+                    const dg = workG[si] - kTG[k];
+                    const db = workB[si] - kTB[k];
+                    cost += dr * dr + dg * dg + db * db;
+                    if (cost >= bestCost) break;
+                  }
+                  if (cost < bestCost) {
+                    bestCost = cost;
+                    bestSy = sy;
+                    bestSx = sx;
+                  }
+                }
+              }
+            }
+
+            if (bestSy < 0) {
+              // Fallback: scan entire ROI for any valid source
+              for (let sy = p; sy < h - p && bestSy < 0; sy += 2) {
+                for (let sx = p; sx < w - p; sx += 2) {
+                  if (validSrc[sy * w + sx]) { bestSy = sy; bestSx = sx; break; }
+                }
+              }
+              if (bestSy < 0) break;
+            }
+
+            // Compute subtle illumination bias on known overlap (keeps local lighting gradient continuous)
+            let bR = 0, bG = 0, bB = 0;
+            for (let k = 0; k < kCount; k++) {
+              const si = (bestSy + kDy[k]) * w + (bestSx + kDx[k]);
+              bR += kTR[k] - workR[si];
+              bG += kTG[k] - workG[si];
+              bB += kTB[k] - workB[si];
+            }
+            const biasR = Math.max(-12, Math.min(12, (bR / kCount) * 0.35));
+            const biasG = Math.max(-12, Math.min(12, (bG / kCount) * 0.35));
+            const biasB = Math.max(-12, Math.min(12, (bB / kCount) * 0.35));
+
+            // Compute updated confidence for newly filled pixels
+            let cSum2 = 0, cCnt2 = 0;
+            for (let dy = dy0; dy <= dy1; dy++) {
+              const rOff = (qy + dy) * w;
+              for (let dx = dx0; dx <= dx1; dx++) {
+                cSum2 += conf[rOff + qx + dx];
+                cCnt2++;
+              }
+            }
+            const newConf = cCnt2 > 0 ? cSum2 / cCnt2 : 0.5;
+
+            // Copy unknown pixels from winning source patch
+            for (let dy = dy0; dy <= dy1; dy++) {
+              const tRow = (qy + dy) * w;
+              const sRow = (bestSy + dy) * w;
+              for (let dx = dx0; dx <= dx1; dx++) {
+                const ti = tRow + (qx + dx);
+                if (!filled[ti]) {
+                  const si = sRow + (bestSx + dx);
+                  workR[ti] = Math.max(0, Math.min(255, workR[si] + biasR));
+                  workG[ti] = Math.max(0, Math.min(255, workG[si] + biasG));
+                  workB[ti] = Math.max(0, Math.min(255, workB[si] + biasB));
+                  filled[ti] = 1;
+                  conf[ti] = newConf;
+                  holeCount--;
+                }
+              }
+            }
+
+            if ((step & 3) === 0 || holeCount === 0) {
+              const pct = Math.min(98, Math.round(((totalHoles - holeCount) / totalHoles) * 95));
+              onProgress(pct, '주변 질감 합성 복원 중...');
+            }
+          }
+
+          // Final 1px outer-seam micro-feathering (eliminates any 1px step without blurring inner texture)
+          for (let y = 1; y < h - 1; y++) {
+            const row = y * w;
+            for (let x = 1; x < w - 1; x++) {
+              const idx = row + x;
+              if (!mask[idx]) continue;
+              const touchesOutside = !mask[idx - 1] || !mask[idx + 1] || !mask[idx - w] || !mask[idx + w];
+              const p4 = idx * 4;
+              if (touchesOutside) {
+                // Blend 20% original boundary pixel with 80% synthesized pixel for invisible transition
+                rgba[p4] = Math.max(0, Math.min(255, Math.round(workR[idx] * 0.82 + origR[idx] * 0.18)));
+                rgba[p4 + 1] = Math.max(0, Math.min(255, Math.round(workG[idx] * 0.82 + origG[idx] * 0.18)));
+                rgba[p4 + 2] = Math.max(0, Math.min(255, Math.round(workB[idx] * 0.82 + origB[idx] * 0.18)));
+              } else {
+                rgba[p4] = Math.max(0, Math.min(255, Math.round(workR[idx])));
+                rgba[p4 + 1] = Math.max(0, Math.min(255, Math.round(workG[idx])));
+                rgba[p4 + 2] = Math.max(0, Math.min(255, Math.round(workB[idx])));
+              }
+            }
+          }
+          // Handle image edges if mask touches border
+          for (let i = 0; i < N; i++) {
+            if (!mask[i]) continue;
+            const y = (i / w) | 0;
+            const x = i - y * w;
+            if (x === 0 || x === w - 1 || y === 0 || y === h - 1) {
+              const p4 = i * 4;
+              rgba[p4] = Math.max(0, Math.min(255, Math.round(workR[i])));
+              rgba[p4 + 1] = Math.max(0, Math.min(255, Math.round(workG[i])));
+              rgba[p4 + 2] = Math.max(0, Math.min(255, Math.round(workB[i])));
+            }
+          }
+        }
+
+        function runWatermarkRemovalTask(data) {
+          const { srcBuffer, rw, rh, fullW, fullH, preset, patchMode, sizePct, marginPct } = data;
+          const rgba = new Uint8ClampedArray(srcBuffer);
+          const scaleMul = (sizePct || 100) / 100;
+
+          let cx, cy, R;
+          if (preset === 'star_auto') {
+            self.postMessage({ type: 'progress', progress: 5, message: '워터마크 별 모양 정밀 탐색 중...' });
+            const det = detectStarInRoi(rgba, rw, rh, fullW, fullH);
+            cx = det.cx;
+            cy = det.cy;
+            R = det.radius * scaleMul;
+          } else {
+            const stdSize = (fullW > 1024 && fullH > 1024) ? 96 : 48;
+            const stdMargin = (fullW > 1024 && fullH > 1024) ? 64 : 32;
+            const margin = stdMargin * ((marginPct ?? 100) / 100);
+            cx = rw - margin - stdSize * 0.5;
+            cy = rh - margin - stdSize * 0.5;
+            R = (stdSize * 0.5) * scaleMul;
+          }
+
+          cx = Math.max(10, Math.min(rw - 10, cx));
+          cy = Math.max(10, Math.min(rh - 10, cy));
+          R = Math.max(12, Math.min(Math.min(rw, rh) * 0.36, R));
+
+          // Build tight mask (4-pointed star for Gemini presets, compact rounded rect for corner_patch)
+          const mask = new Uint8Array(rw * rh);
+          if (preset === 'corner_patch') {
+            const halfW = R * 1.08 + 4;
+            const halfH = R * 1.08 + 4;
+            const rad = halfW * 0.35;
+            for (let y = 0; y < rh; y++) {
+              const dy = Math.max(0, Math.abs(y - cy) - (halfH - rad));
+              for (let x = 0; x < rw; x++) {
+                const dx = Math.max(0, Math.abs(x - cx) - (halfW - rad));
+                if (dx * dx + dy * dy <= rad * rad) mask[y * rw + x] = 1;
+              }
+            }
+          } else {
+            // Tight 4-pointed astroid star mask (covers star tips + subtle halo, ~4x smaller than a circle!)
+            const Rm = R * 1.18 + 3.5;
+            for (let y = 0; y < rh; y++) {
+              const dy = Math.abs(y - cy) / Rm;
+              if (dy > 1.05) continue;
+              const dyP = Math.pow(dy + 1e-6, 0.55);
+              for (let x = 0; x < rw; x++) {
+                const dx = Math.abs(x - cx) / Rm;
+                if (dx > 1.05) continue;
+                if (Math.pow(dx + 1e-6, 0.55) + dyP <= 1.04) {
+                  mask[y * rw + x] = 1;
+                }
+              }
+            }
+          }
+
+          // Determine adaptive patch half-size
+          let patchHalf = Math.max(5, Math.min(12, Math.round(R * 0.23)));
+          if (patchMode === 'fine') patchHalf = Math.max(4, Math.round(patchHalf * 0.72));
+          else if (patchMode === 'wide') patchHalf = Math.min(15, Math.round(patchHalf * 1.35));
+
+          contentAwareInpaint(rgba, rw, rh, mask, patchHalf, (p, msg) => {
+            self.postMessage({ type: 'progress', progress: p, message: msg });
+          });
+
+          self.postMessage({ type: 'done', buffer: rgba.buffer, width: rw, height: rh }, [rgba.buffer]);
+        }
+
         self.onmessage = (e) => {
           try {
+            if (e.data.task === 'watermark') {
+              runWatermarkRemovalTask(e.data);
+              return;
+            }
             const { srcBuffer, sw, sh, dw, dh, doLanczos, sharpen, denoise, clarity } = e.data;
             const src = new Uint8ClampedArray(srcBuffer);
             let out;
@@ -2907,7 +3345,7 @@
         return new Promise((resolve, reject) => {
           const worker = new Worker(workerBlobUrl);
           worker.onmessage = (e) => {
-            if (e.data.type === 'progress') onProgress?.(e.data.progress);
+            if (e.data.type === 'progress') onProgress?.(e.data.progress, e.data.message);
             else if (e.data.type === 'done') { worker.terminate(); resolve(e.data); }
             else if (e.data.type === 'error') { worker.terminate(); reject(new Error(e.data.message || '워커 처리 오류')); }
           };
@@ -3022,11 +3460,14 @@
 
         try {
           if (state.wmEnabled) {
-            job.statusText = '제미나이 워터마크 제거 중...';
-            job.progress = 18;
+            job.statusText = '워터마크 별 모양 탐색 중...';
+            job.progress = 10;
             updateJobCardDOM(job);
-            await new Promise(r => setTimeout(r, 15));
-            removeGeminiWatermark(workCanvas);
+            await removeGeminiWatermark(workCanvas, (msg, pct) => {
+              job.statusText = msg;
+              job.progress = pct;
+              updateJobCardDOM(job);
+            });
           }
 
           if (state.bgRemoveMode === 'ai') {
@@ -3592,6 +4033,16 @@
         applyCompareTransform();
         el.compareModal.classList.add('open');
       }
+
+      el.btnFocusCorner.addEventListener('click', () => {
+        const rect = el.compareStage.getBoundingClientRect();
+        state.compareZoom = 3;
+        state.comparePanX = -Math.round(rect.width * 0.72);
+        state.comparePanY = -Math.round(rect.height * 0.72);
+        state.compareSplit = 50;
+        document.querySelectorAll('.zoom-btn').forEach(b => b.classList.toggle('active', b.dataset.zoom === '3'));
+        applyCompareTransform();
+      });
 
       el.btnCloseCompare.addEventListener('click', () => el.compareModal.classList.remove('open'));
       el.compareModal.addEventListener('click', (e) => {
