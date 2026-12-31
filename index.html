@@ -1,0 +1,2817 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Google Drive 이미지 변환 &amp; 업스케일 스튜디오</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --bg-base: #0b0f19;
+      --bg-panel: #111827;
+      --bg-elevated: #1a2234;
+      --bg-input: #0f1624;
+      --border: #263147;
+      --border-focus: #6366f1;
+      --text-main: #f3f4f6;
+      --text-sub: #9ca3af;
+      --text-muted: #6b7280;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --accent-soft: rgba(99, 102, 241, 0.14);
+      --sky: #38bdf8;
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.14);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: var(--bg-base);
+      color: var(--text-main);
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans KR', sans-serif;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    a { color: var(--sky); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg-base); }
+    ::-webkit-scrollbar-thumb { background: #2c3852; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b4b6e; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(11, 15, 25, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #6366f1, #38bdf8);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 18px;
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(99, 102, 241, 0.35);
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 12px; color: var(--text-sub); }
+
+    .status-strip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-sub);
+    }
+    .badge.connected {
+      background: var(--green-soft);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+    }
+    .badge.warn {
+      background: var(--amber-soft);
+      border-color: rgba(245, 158, 11, 0.35);
+      color: #fcd34d;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); }
+    .badge.connected .dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .badge.warn .dot { background: var(--amber); }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+    .card + .card { margin-top: 16px; }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: #a5b4fc;
+      display: inline-grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .alert {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      line-height: 1.5;
+      margin-bottom: 12px;
+      border: 1px solid transparent;
+    }
+    .alert-info { background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.25); color: #bae6fd; }
+    .alert-warn { background: var(--amber-soft); border-color: rgba(245, 158, 11, 0.3); color: #fde68a; }
+    .alert-error { background: var(--red-soft); border-color: rgba(239, 68, 68, 0.35); color: #fecaca; }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--bg-input);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35);
+    }
+
+    .field { margin-bottom: 12px; }
+    .field:last-child { margin-bottom: 0; }
+    .field-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+    }
+    .field-value { color: #c7d2fe; font-variant-numeric: tabular-nums; }
+    input[type="text"], input[type="password"], select {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input[type="text"]:focus, input[type="password"]:focus, select:focus { border-color: var(--border-focus); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    input[type="color"] {
+      width: 34px;
+      height: 30px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+      padding: 2px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-sub);
+      cursor: pointer;
+      margin-top: 6px;
+      user-select: none;
+    }
+    .checkbox-row input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row-wrap { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { background: #232e47; border-color: #3b4b6e; }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-green { background: #059669; border-color: #059669; color: #fff; }
+    .btn-green:hover:not(:disabled) { background: #047857; border-color: #047857; }
+    .btn-amber { background: #d97706; border-color: #d97706; color: #fff; }
+    .btn-amber:hover:not(:disabled) { background: #b45309; border-color: #b45309; }
+    .btn-sky {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: #7dd3fc;
+    }
+    .btn-sky:hover:not(:disabled) { background: rgba(56, 189, 248, 0.28); }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+    .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.25); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .btn-xs { padding: 4px 8px; font-size: 11.5px; }
+    .btn-full { width: 100%; }
+
+    .pill-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-sub);
+      padding: 7px 6px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+    }
+    .pill-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #e0e7ff;
+    }
+
+    .swatch { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border); cursor: pointer; }
+    .swatch.active { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    .origin-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-input);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      font-size: 11.5px;
+      color: var(--text-sub);
+      margin-top: 10px;
+    }
+    .origin-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #93c5fd;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      font-size: 12.5px;
+      padding: 8px 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 10px;
+    }
+    .crumb-btn {
+      background: none;
+      border: none;
+      color: #93c5fd;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+    .crumb-btn:hover { background: rgba(147, 197, 253, 0.12); }
+    .crumb-sep { color: var(--text-muted); }
+
+    .drive-list {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      max-height: 310px;
+      overflow-y: auto;
+    }
+    .drive-empty { padding: 32px 16px; text-align: center; color: var(--text-muted); font-size: 13px; }
+    .drive-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-bottom: 1px solid rgba(38, 49, 71, 0.55);
+      font-size: 13px;
+      transition: background 0.12s;
+    }
+    .drive-item:last-child { border-bottom: none; }
+    .drive-item:hover { background: rgba(99, 102, 241, 0.08); }
+    .drive-item.folder { cursor: pointer; }
+    .drive-item-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 7px;
+      background: var(--bg-elevated);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      font-size: 16px;
+    }
+    .drive-item-icon img { width: 100%; height: 100%; object-fit: cover; }
+    .drive-item-info { flex: 1; min-width: 0; }
+    .drive-item-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .drive-item-meta { font-size: 11.5px; color: var(--text-muted); }
+    .drive-item input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+
+    .dest-bar {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      text-align: center;
+      background: rgba(15, 22, 36, 0.55);
+      cursor: pointer;
+      transition: all 0.15s;
+      margin-bottom: 14px;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .dropzone-title { font-size: 13.5px; font-weight: 600; margin-bottom: 4px; }
+    .dropzone-sub { font-size: 12px; color: var(--text-sub); }
+
+    .queue-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .queue-select-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 9px 12px;
+      margin-bottom: 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(16, 185, 129, 0.07);
+      border: 1px solid rgba(16, 185, 129, 0.22);
+      font-size: 12.5px;
+    }
+    .select-count-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--green-soft);
+      color: #6ee7b7;
+      font-weight: 700;
+      font-size: 12px;
+      margin-left: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 680px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
+    .stat-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+    .stat-label { font-size: 11.5px; color: var(--text-muted); }
+    .stat-val { font-size: 16px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .queue-list { display: flex; flex-direction: column; gap: 10px; }
+    .job-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: 26px 64px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .job-card.selected-upload {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.04);
+    }
+    .job-card.stale { border-color: rgba(245, 158, 11, 0.55); }
+    @media (max-width: 680px) {
+      .job-card { grid-template-columns: 24px 52px 1fr; }
+      .job-actions { grid-column: 1 / -1; justify-content: flex-end; }
+    }
+    .job-check-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .job-upload-cb {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--green);
+      cursor: pointer;
+    }
+    .job-thumb {
+      width: 64px;
+      height: 64px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .job-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .job-main { min-width: 0; }
+    .job-name { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .job-meta {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-top: 3px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .dim-highlight { color: #93c5fd; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .dim-preview { color: #fcd34d; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    .tag { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .tag-drive { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; }
+    .tag-local { background: rgba(156, 163, 175, 0.14); color: #d1d5db; }
+    .tag-done { background: var(--green-soft); color: #6ee7b7; }
+    .tag-stale { background: var(--amber-soft); color: #fcd34d; }
+    .tag-err { background: var(--red-soft); color: #fca5a5; }
+    .tag-work { background: var(--accent-soft); color: #a5b4fc; }
+    .tag-selected { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+
+    .progress-wrap { margin-top: 8px; height: 6px; background: #1e293b; border-radius: 999px; overflow: hidden; }
+    .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #6366f1, #38bdf8); transition: width 0.15s ease; }
+    .progress-bar.done { background: var(--green); }
+    .progress-bar.stale { background: var(--amber); }
+    .progress-bar.error { background: var(--red); }
+
+    .job-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+    /* Compare Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(5, 8, 15, 0.84);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(1080px, 100%);
+      max-height: 92vh;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+    }
+    .modal-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .compare-stage {
+      position: relative;
+      flex: 1;
+      min-height: 440px;
+      max-height: 68vh;
+      background: repeating-conic-gradient(#182032 0% 25%, #111827 0% 50%) 50% / 20px 20px;
+      overflow: hidden;
+      user-select: none;
+      cursor: grab;
+    }
+    .compare-stage:active { cursor: grabbing; }
+    .compare-canvas-wrap {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      transform-origin: center center;
+    }
+    .compare-img { position: absolute; width: 92%; height: 92%; object-fit: contain; pointer-events: none; }
+    .compare-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #fff;
+      box-shadow: 0 0 12px rgba(0, 0, 0, 0.8);
+      pointer-events: none;
+      z-index: 5;
+    }
+    .compare-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #fff;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+    .compare-label {
+      position: absolute;
+      top: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(11, 15, 25, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      z-index: 6;
+      pointer-events: none;
+    }
+    .compare-label.left { left: 12px; }
+    .compare-label.right { right: 12px; }
+    .compare-foot {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      color: var(--text-sub);
+    }
+
+    .toast-wrap {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 380px;
+    }
+    .toast {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #f8fafc;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      animation: fadeIn 0.2s ease;
+    }
+    .toast.success { border-color: rgba(16, 185, 129, 0.55); }
+    .toast.error { border-color: rgba(239, 68, 68, 0.55); }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    .hidden { display: none !important; }
+    .muted { color: var(--text-muted); font-size: 12px; }
+    .divider { height: 1px; background: var(--border); margin: 14px 0; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">G</div>
+      <div>
+        <div class="brand-title">Google Drive 이미지 변환 &amp; 업스케일 스튜디오</div>
+        <div class="brand-sub">브라우저 로컬 처리 · 초고해상도(최대 16384px) · 선택 파일 드라이브 업로드</div>
+      </div>
+    </div>
+    <div class="status-strip">
+      <div id="connBadge" class="badge">
+        <span class="dot"></span>
+        <span id="connText">드라이브 미연결</span>
+      </div>
+      <div id="tokenTimerBadge" class="badge hidden">남은 시간: --:--</div>
+      <button id="btnSignOut" class="btn btn-xs btn-danger hidden" type="button">연결 해제</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <aside>
+      <!-- 1. Google Drive Auth -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="step-num">1</span> Google Drive 연결</div>
+          <span class="muted">100% 브라우저 직접 통신</span>
+        </div>
+
+        <div id="fileProtocolWarn" class="alert alert-warn hidden">
+          현재 <strong>로컬 파일(file://)</strong>로 열려 있어 Google 로그인이 차단됩니다.<br />
+          Netlify에 배포한 <code>https://</code> 주소나 <code>http://localhost</code>로 접속해 주세요.
+        </div>
+
+        <div class="tabs">
+          <button id="tabOauth" class="tab-btn active" type="button">OAuth 클라이언트 ID</button>
+          <button id="tabToken" class="tab-btn" type="button">빠른 액세스 토큰</button>
+        </div>
+
+        <div id="panelOauth">
+          <div class="field">
+            <label class="field-label" for="clientIdInput">
+              <span>OAuth 클라이언트 ID</span>
+              <button id="btnResetClientId" class="btn btn-xs" type="button" title="기본값으로 복원">기본값 복원</button>
+            </label>
+            <input
+              id="clientIdInput"
+              type="text"
+              value="179394745618-qf91b8vc1brfetvvnsfu2nmneaug6pmq.apps.googleusercontent.com"
+              placeholder="xxxx.apps.googleusercontent.com"
+              spellcheck="false"
+            />
+          </div>
+
+          <div class="row">
+            <button id="btnGoogleLogin" class="btn btn-primary btn-full" type="button">
+              Google 로그인 및 드라이브 연결
+            </button>
+          </div>
+          <div class="row" style="margin-top:8px;">
+            <button id="btnSwitchAccount" class="btn btn-sm btn-full hidden" type="button">다른 계정으로 전환 / 재인증</button>
+          </div>
+
+          <div class="origin-box">
+            <span style="flex-shrink:0;">현재 원본:</span>
+            <span id="currentOriginText" class="origin-code">-</span>
+            <button id="btnCopyOrigin" class="btn btn-xs" type="button">복사</button>
+          </div>
+          <p class="muted" style="margin-top:6px;">
+            * Google Cloud 콘솔의 <strong>승인된 JavaScript 원본</strong>에 위 주소가 등록되어 있어야 로그인됩니다.
+          </p>
+        </div>
+
+        <div id="panelToken" class="hidden">
+          <div class="alert alert-info">
+            <a href="https://developers.google.com/oauthplayground/" target="_blank" rel="noopener">OAuth 2.0 Playground</a>에서
+            <strong>Drive API v3 → .../auth/drive</strong> 승인 후 발급된 Access Token을 붙여넣으세요. (1시간 유효)
+          </div>
+          <div class="field">
+            <label class="field-label" for="manualTokenInput"><span>Access Token</span></label>
+            <input id="manualTokenInput" type="password" placeholder="ya29.a0..." spellcheck="false" />
+          </div>
+          <button id="btnConnectToken" class="btn btn-primary btn-full" type="button">토큰으로 연결</button>
+        </div>
+      </section>
+
+      <!-- 2. Processing Settings -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="step-num">2</span> 변환 &amp; 업스케일 설정</div>
+          <button id="btnResetSettings" class="btn btn-xs" type="button">초기화</button>
+        </div>
+
+        <div class="field">
+          <div class="field-label"><span>출력 포맷</span></div>
+          <div class="grid-3" id="formatGroup">
+            <button type="button" class="pill-btn active" data-format="image/jpeg">JPG</button>
+            <button type="button" class="pill-btn" data-format="image/png">PNG</button>
+            <button type="button" class="pill-btn" data-format="image/webp">WebP</button>
+          </div>
+        </div>
+
+        <div class="field" id="qualityField">
+          <div class="field-label">
+            <span>압축 화질 (JPG / WebP)</span>
+            <span id="qualityVal" class="field-value">92%</span>
+          </div>
+          <input id="qualityRange" type="range" min="50" max="100" value="92" />
+          <div class="grid-3" style="margin-top:6px;">
+            <button type="button" class="btn btn-xs quality-preset" data-q="95">최고 95%</button>
+            <button type="button" class="btn btn-xs quality-preset" data-q="90">균형 90%</button>
+            <button type="button" class="btn btn-xs quality-preset" data-q="80">절약 80%</button>
+          </div>
+        </div>
+
+        <div class="field" id="bgField">
+          <div class="field-label"><span>투명 배경 채우기 색상 (JPG용)</span></div>
+          <div class="row-wrap">
+            <input id="bgColorPicker" type="color" value="#ffffff" />
+            <div class="swatch active" style="background:#ffffff;" data-color="#ffffff" title="흰색"></div>
+            <div class="swatch" style="background:#000000;" data-color="#000000" title="검정"></div>
+            <div class="swatch" style="background:#f3f4f6;" data-color="#f3f4f6" title="밝은 회색"></div>
+            <span id="bgColorText" class="muted">#FFFFFF</span>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>확대 배율 (업스케일)</span>
+            <span id="scaleHint" class="field-value">1x (원본 해상도)</span>
+          </div>
+          <div class="grid-4" id="scaleGroup">
+            <button type="button" class="pill-btn active" data-scale="1">1x (변환만)</button>
+            <button type="button" class="pill-btn" data-scale="2">2x</button>
+            <button type="button" class="pill-btn" data-scale="3">3x</button>
+            <button type="button" class="pill-btn" data-scale="4">4x</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="algoSelect"><span>리샘플링 알고리즘</span></label>
+          <select id="algoSelect">
+            <option value="smart">스마트 고화질 (추천 · 고해상도 고속 안정)</option>
+            <option value="lanczos3">Lanczos-3 정밀 보간 (Web Worker)</option>
+            <option value="multistep">다단계 고화질 보간 (GPU 가속)</option>
+            <option value="nearest">Nearest Neighbor (픽셀아트)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="maxDimSelect"><span>최대 해상도 제한 (긴 변 기준)</span></label>
+          <select id="maxDimSelect">
+            <option value="0">제한 없음 (최대 16384px까지 유지)</option>
+            <option value="12288">최대 12288px (12K)</option>
+            <option value="8192">최대 8192px (8K)</option>
+            <option value="4096">최대 4096px (4K)</option>
+            <option value="3840">최대 3840px (UHD)</option>
+            <option value="2560">최대 2560px (QHD)</option>
+          </select>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>선명화 (Unsharp Mask)</span>
+            <span id="sharpenVal" class="field-value">0%</span>
+          </div>
+          <input id="sharpenRange" type="range" min="0" max="100" value="0" />
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>에지 보존 노이즈 저감</span>
+            <span id="denoiseVal" class="field-value">0%</span>
+          </div>
+          <input id="denoiseRange" type="range" min="0" max="100" value="0" />
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>디테일 대비 (Clarity)</span>
+            <span id="clarityVal" class="field-value">0%</span>
+          </div>
+          <input id="clarityRange" type="range" min="0" max="100" value="0" />
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="field">
+          <label class="field-label" for="suffixInput"><span>출력 파일명 접미사 (선택)</span></label>
+          <input id="suffixInput" type="text" value="" placeholder="예: _upscaled 또는 비워두기" />
+          <label class="checkbox-row">
+            <input id="autoScaleSuffix" type="checkbox" checked />
+            <span>2x 이상 업스케일 시 파일명에 배율 자동 추가 (예: <code>_4x</code>)</span>
+          </label>
+        </div>
+      </section>
+    </aside>
+
+    <section>
+      <!-- 3. Google Drive Explorer -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="step-num">3</span> Google Drive 탐색기</div>
+          <div class="row-wrap">
+            <button id="btnRefreshDrive" class="btn btn-xs" type="button" disabled>새로고침</button>
+            <button id="btnNewFolder" class="btn btn-xs" type="button" disabled>+ 새 폴더</button>
+          </div>
+        </div>
+
+        <div class="row" style="margin-bottom:10px;">
+          <input id="driveSearchInput" type="text" placeholder="드라이브 내 폴더 또는 이미지 검색..." disabled />
+          <button id="btnDriveSearch" class="btn btn-sm" type="button" disabled>검색</button>
+          <button id="btnClearSearch" class="btn btn-sm hidden" type="button">초기화</button>
+        </div>
+
+        <div id="breadcrumb" class="breadcrumb">
+          <span class="muted">Google 로그인 후 내 드라이브 폴더가 표시됩니다.</span>
+        </div>
+
+        <div id="driveList" class="drive-list">
+          <div class="drive-empty">
+            왼쪽 <strong>1. Google Drive 연결</strong>에서 로그인하면 드라이브 폴더와 이미지가 여기에 표시됩니다.<br />
+            <span class="muted">(드라이브 없이 아래 로컬 드래그 앤 드롭만 사용할 수도 있습니다.)</span>
+          </div>
+        </div>
+
+        <div class="row-wrap" style="margin-top:10px; justify-content:space-between;">
+          <div class="row-wrap">
+            <button id="btnSelectAllDrive" class="btn btn-xs" type="button" disabled>현재 폴더 이미지 전체 선택</button>
+            <button id="btnClearDriveSel" class="btn btn-xs" type="button" disabled>선택 해제</button>
+          </div>
+          <div class="row-wrap">
+            <button id="btnAddSelectedToQueue" class="btn btn-sm btn-primary" type="button" disabled>
+              선택 항목 작업 대기열에 추가 (<span id="selectedDriveCount">0</span>)
+            </button>
+          </div>
+        </div>
+
+        <div class="dest-bar">
+          <div>
+            <strong>업로드 대상 폴더:</strong>
+            <span id="destFolderLabel" style="color:#6ee7b7; margin-left:4px;">내 드라이브 (루트)</span>
+          </div>
+          <button id="btnSetCurrentAsDest" class="btn btn-xs btn-green" type="button" disabled>
+            현재 폴더를 업로드 대상 폴더로 지정
+          </button>
+        </div>
+      </div>
+
+      <!-- 4. Queue & Pipeline -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="step-num">4</span> 작업 대기열 &amp; 선택 파일 업로드</div>
+          <div class="row-wrap">
+            <button id="btnClearQueue" class="btn btn-xs btn-danger" type="button" disabled>목록 비우기</button>
+          </div>
+        </div>
+
+        <div id="dropzone" class="dropzone">
+          <div class="dropzone-title">로컬 이미지를 여기에 끌어다 놓거나 클릭해 추가</div>
+          <div class="dropzone-sub">PNG, JPG, WebP, BMP, GIF 지원 · 각 항목 왼쪽 체크박스로 드라이브에 올릴 파일만 골라 업로드할 수 있습니다</div>
+          <input id="localFileInput" type="file" accept="image/*" multiple class="hidden" />
+        </div>
+
+        <div id="staleNotice" class="alert alert-warn hidden">
+          설정이 변경되었습니다! <strong>새 설정으로 다시 변환</strong> 또는 <strong>원클릭</strong>을 눌러 새 배율/설정을 적용해 주세요.
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-label">대기열 항목</div>
+            <div id="statCount" class="stat-val">0장</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">원본 총 용량</div>
+            <div id="statOrigSize" class="stat-val">0 MB</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">변환 후 용량</div>
+            <div id="statOutSize" class="stat-val">-</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">용량 변화</div>
+            <div id="statDiff" class="stat-val">-</div>
+          </div>
+        </div>
+
+        <!-- Upload File Selection Bar -->
+        <div id="queueSelectBar" class="queue-select-bar hidden">
+          <div>
+            <strong>드라이브 업로드 선택:</strong>
+            <span id="uploadSelCountBadge" class="select-count-pill">0 / 0장 선택</span>
+            <span class="muted" style="margin-left:6px;">(체크된 파일만 드라이브에 업로드됩니다)</span>
+          </div>
+          <div class="row-wrap">
+            <button id="btnSelectAllQueue" class="btn btn-xs" type="button">전체 선택</button>
+            <button id="btnSelectUnuploadedQueue" class="btn btn-xs" type="button">미업로드만 선택</button>
+            <button id="btnDeselectAllQueue" class="btn btn-xs" type="button">전체 해제</button>
+          </div>
+        </div>
+
+        <div class="queue-toolbar">
+          <div class="row-wrap">
+            <button id="btnRunPipeline" class="btn btn-green" type="button" disabled>
+              원클릭: 선택 파일 변환 후 업로드
+            </button>
+            <button id="btnConvertAll" class="btn btn-primary" type="button" disabled>
+              변환만 실행 (미리보기/로컬)
+            </button>
+            <button id="btnUploadConverted" class="btn btn-sky" type="button" disabled>
+              선택 파일 드라이브 업로드
+            </button>
+          </div>
+          <div class="row-wrap">
+            <button id="btnDownloadZip" class="btn btn-sm" type="button" disabled>전체 ZIP 다운로드</button>
+          </div>
+        </div>
+
+        <div id="queueList" class="queue-list">
+          <div class="drive-empty">
+            위 드라이브 탐색기에서 이미지를 선택해 추가하거나, 로컬 이미지를 끌어다 놓으세요.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Before / After Compare Modal -->
+  <div id="compareModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <strong id="compareTitle">Before / After 비교</strong>
+          <div id="compareMeta" class="muted"></div>
+        </div>
+        <div class="row-wrap">
+          <button type="button" class="btn btn-xs zoom-btn active" data-zoom="1">맞춤</button>
+          <button type="button" class="btn btn-xs zoom-btn" data-zoom="1.5">150%</button>
+          <button type="button" class="btn btn-xs zoom-btn" data-zoom="2">200%</button>
+          <button type="button" class="btn btn-xs zoom-btn" data-zoom="3">300%</button>
+          <button id="btnCloseCompare" type="button" class="btn btn-xs btn-danger">닫기</button>
+        </div>
+      </div>
+      <div id="compareStage" class="compare-stage">
+        <div class="compare-label left">원본 (Before)</div>
+        <div class="compare-label right">변환 결과 (After)</div>
+        <div id="compareCanvasWrap" class="compare-canvas-wrap">
+          <img id="compareOrigImg" class="compare-img" alt="Original" />
+          <img id="compareOutImg" class="compare-img" alt="Converted" />
+        </div>
+        <div id="compareDivider" class="compare-divider" style="left:50%;">
+          <div class="compare-knob">↔</div>
+        </div>
+      </div>
+      <div class="compare-foot">
+        <div class="row" style="flex:1; min-width:220px;">
+          <span>분할 위치</span>
+          <input id="compareSlider" type="range" min="0" max="100" value="50" style="max-width:300px;" />
+          <span id="comparePercent">50%</span>
+        </div>
+        <span>확대 상태에서 이미지를 드래그해 세부를 확인할 수 있습니다.</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const DEFAULT_CLIENT_ID = '179394745618-qf91b8vc1brfetvvnsfu2nmneaug6pmq.apps.googleusercontent.com';
+      const LS_CLIENT_ID_KEY = 'gdrive_studio_client_id_v1';
+      const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
+      const MAX_CANVAS_EDGE = 16384;
+      const MAX_CANVAS_PIXELS = 200_000_000;
+      const WORKER_LANCZOS_LIMIT_PIXELS = 28_000_000;
+
+      const state = {
+        accessToken: null,
+        tokenExpiresAt: 0,
+        tokenClient: null,
+        authMode: 'oauth',
+        userEmail: '',
+        folderStack: [{ id: 'root', name: '내 드라이브' }],
+        currentItems: [],
+        selectedDriveIds: new Set(),
+        searchQuery: '',
+        destFolder: { id: 'root', name: '내 드라이브 (루트)' },
+        format: 'image/jpeg',
+        quality: 92,
+        bgColor: '#ffffff',
+        scale: 1,
+        algo: 'smart',
+        maxDim: 0,
+        sharpen: 0,
+        denoise: 0,
+        clarity: 0,
+        suffix: '',
+        autoScaleSuffix: true,
+        jobs: [],
+        isBusy: false,
+        compareZoom: 1,
+        comparePanX: 0,
+        comparePanY: 0,
+        compareSplit: 50
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      const el = {
+        connBadge: $('connBadge'),
+        connText: $('connText'),
+        tokenTimerBadge: $('tokenTimerBadge'),
+        btnSignOut: $('btnSignOut'),
+        fileProtocolWarn: $('fileProtocolWarn'),
+        tabOauth: $('tabOauth'),
+        tabToken: $('tabToken'),
+        panelOauth: $('panelOauth'),
+        panelToken: $('panelToken'),
+        clientIdInput: $('clientIdInput'),
+        btnResetClientId: $('btnResetClientId'),
+        btnGoogleLogin: $('btnGoogleLogin'),
+        btnSwitchAccount: $('btnSwitchAccount'),
+        currentOriginText: $('currentOriginText'),
+        btnCopyOrigin: $('btnCopyOrigin'),
+        manualTokenInput: $('manualTokenInput'),
+        btnConnectToken: $('btnConnectToken'),
+        btnResetSettings: $('btnResetSettings'),
+        formatGroup: $('formatGroup'),
+        qualityField: $('qualityField'),
+        qualityRange: $('qualityRange'),
+        qualityVal: $('qualityVal'),
+        bgField: $('bgField'),
+        bgColorPicker: $('bgColorPicker'),
+        bgColorText: $('bgColorText'),
+        scaleGroup: $('scaleGroup'),
+        scaleHint: $('scaleHint'),
+        algoSelect: $('algoSelect'),
+        maxDimSelect: $('maxDimSelect'),
+        sharpenRange: $('sharpenRange'),
+        sharpenVal: $('sharpenVal'),
+        denoiseRange: $('denoiseRange'),
+        denoiseVal: $('denoiseVal'),
+        clarityRange: $('clarityRange'),
+        clarityVal: $('clarityVal'),
+        suffixInput: $('suffixInput'),
+        autoScaleSuffix: $('autoScaleSuffix'),
+        btnRefreshDrive: $('btnRefreshDrive'),
+        btnNewFolder: $('btnNewFolder'),
+        driveSearchInput: $('driveSearchInput'),
+        btnDriveSearch: $('btnDriveSearch'),
+        btnClearSearch: $('btnClearSearch'),
+        breadcrumb: $('breadcrumb'),
+        driveList: $('driveList'),
+        btnSelectAllDrive: $('btnSelectAllDrive'),
+        btnClearDriveSel: $('btnClearDriveSel'),
+        btnAddSelectedToQueue: $('btnAddSelectedToQueue'),
+        selectedDriveCount: $('selectedDriveCount'),
+        destFolderLabel: $('destFolderLabel'),
+        btnSetCurrentAsDest: $('btnSetCurrentAsDest'),
+        dropzone: $('dropzone'),
+        localFileInput: $('localFileInput'),
+        staleNotice: $('staleNotice'),
+        statCount: $('statCount'),
+        statOrigSize: $('statOrigSize'),
+        statOutSize: $('statOutSize'),
+        statDiff: $('statDiff'),
+        queueSelectBar: $('queueSelectBar'),
+        uploadSelCountBadge: $('uploadSelCountBadge'),
+        btnSelectAllQueue: $('btnSelectAllQueue'),
+        btnSelectUnuploadedQueue: $('btnSelectUnuploadedQueue'),
+        btnDeselectAllQueue: $('btnDeselectAllQueue'),
+        btnRunPipeline: $('btnRunPipeline'),
+        btnConvertAll: $('btnConvertAll'),
+        btnUploadConverted: $('btnUploadConverted'),
+        btnDownloadZip: $('btnDownloadZip'),
+        btnClearQueue: $('btnClearQueue'),
+        queueList: $('queueList'),
+        compareModal: $('compareModal'),
+        compareTitle: $('compareTitle'),
+        compareMeta: $('compareMeta'),
+        compareStage: $('compareStage'),
+        compareCanvasWrap: $('compareCanvasWrap'),
+        compareOrigImg: $('compareOrigImg'),
+        compareOutImg: $('compareOutImg'),
+        compareDivider: $('compareDivider'),
+        compareSlider: $('compareSlider'),
+        comparePercent: $('comparePercent'),
+        btnCloseCompare: $('btnCloseCompare'),
+        toastWrap: $('toastWrap')
+      };
+
+      function toast(msg, type = 'info') {
+        const div = document.createElement('div');
+        div.className = `toast ${type}`;
+        div.textContent = msg;
+        el.toastWrap.appendChild(div);
+        setTimeout(() => {
+          div.style.opacity = '0';
+          div.style.transition = 'opacity 0.25s';
+          setTimeout(() => div.remove(), 260);
+        }, 3800);
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes || bytes <= 0) return '0 B';
+        const units = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+        return (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 2) + ' ' + units[i];
+      }
+
+      function getExtForMime(mime) {
+        if (mime === 'image/jpeg') return 'jpg';
+        if (mime === 'image/webp') return 'webp';
+        return 'png';
+      }
+
+      function getSettingsSignature() {
+        return JSON.stringify({
+          f: state.format,
+          q: state.quality,
+          bg: state.bgColor,
+          sc: state.scale,
+          al: state.algo,
+          md: state.maxDim,
+          sh: state.sharpen,
+          dn: state.denoise,
+          cl: state.clarity,
+          sx: state.suffix,
+          as: state.autoScaleSuffix
+        });
+      }
+
+      function computeTargetDims(sw, sh) {
+        if (!sw || !sh) return { dw: 0, dh: 0, cappedReason: '' };
+        let dw = Math.round(sw * state.scale);
+        let dh = Math.round(sh * state.scale);
+        let cappedReason = '';
+
+        if (state.maxDim > 0 && Math.max(dw, dh) > state.maxDim) {
+          const ratio = state.maxDim / Math.max(dw, dh);
+          dw = Math.max(1, Math.round(dw * ratio));
+          dh = Math.max(1, Math.round(dh * ratio));
+          cappedReason = `최대 해상도 제한(${state.maxDim}px)`;
+        }
+        if (Math.max(dw, dh) > MAX_CANVAS_EDGE) {
+          const ratio = MAX_CANVAS_EDGE / Math.max(dw, dh);
+          dw = Math.max(1, Math.floor(dw * ratio));
+          dh = Math.max(1, Math.floor(dh * ratio));
+          cappedReason = `브라우저 최대 변(${MAX_CANVAS_EDGE}px)`;
+        }
+        if (dw * dh > MAX_CANVAS_PIXELS) {
+          const shrink = Math.sqrt(MAX_CANVAS_PIXELS / (dw * dh));
+          dw = Math.max(1, Math.floor(dw * shrink));
+          dh = Math.max(1, Math.floor(dh * shrink));
+          cappedReason = '브라우저 최대 픽셀(2억 px)';
+        }
+        return { dw, dh, cappedReason };
+      }
+
+      function buildOutputFileName(origName) {
+        const base = origName.replace(/\.[^/.]+$/, '');
+        const ext = getExtForMime(state.format);
+        const autoSfx = (state.autoScaleSuffix && state.scale > 1) ? `_${state.scale}x` : '';
+        const userSfx = (state.suffix || '').trim();
+        return `${base}${autoSfx}${userSfx}.${ext}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+      }
+
+      function onSettingsChanged() {
+        syncSettingsUI();
+        const sig = getSettingsSignature();
+        state.jobs.forEach((j) => {
+          if (j.outBlob && j.settingsSig && j.settingsSig !== sig) {
+            j.needsReconvert = true;
+          } else {
+            j.needsReconvert = false;
+          }
+        });
+        renderQueue();
+      }
+
+      function initEnvironment() {
+        const origin = window.location.origin;
+        if (window.location.protocol === 'file:' || origin === 'null') {
+          el.fileProtocolWarn.classList.remove('hidden');
+          el.currentOriginText.textContent = 'file:// (지원 안 됨)';
+        } else {
+          el.currentOriginText.textContent = origin;
+        }
+
+        const savedId = localStorage.getItem(LS_CLIENT_ID_KEY);
+        el.clientIdInput.value = (savedId && savedId.trim()) ? savedId.trim() : DEFAULT_CLIENT_ID;
+
+        el.clientIdInput.addEventListener('change', () => {
+          const v = el.clientIdInput.value.trim();
+          if (v) localStorage.setItem(LS_CLIENT_ID_KEY, v);
+          state.tokenClient = null;
+        });
+
+        el.btnResetClientId.addEventListener('click', () => {
+          el.clientIdInput.value = DEFAULT_CLIENT_ID;
+          localStorage.setItem(LS_CLIENT_ID_KEY, DEFAULT_CLIENT_ID);
+          state.tokenClient = null;
+          toast('기본 OAuth 클라이언트 ID로 복원했습니다.', 'success');
+        });
+
+        el.btnCopyOrigin.addEventListener('click', async () => {
+          const originStr = window.location.origin;
+          if (!originStr || originStr === 'null') {
+            toast('현재 주소는 file:// 입니다. Netlify나 localhost에서 열어주세요.', 'error');
+            return;
+          }
+          try {
+            await navigator.clipboard.writeText(originStr);
+            toast(`복사됨: ${originStr}`, 'success');
+          } catch {
+            toast('클립보드 복사에 실패했습니다. 직접 복사해 주세요.', 'error');
+          }
+        });
+      }
+
+      function setAuthTab(mode) {
+        state.authMode = mode;
+        el.tabOauth.classList.toggle('active', mode === 'oauth');
+        el.tabToken.classList.toggle('active', mode === 'token');
+        el.panelOauth.classList.toggle('hidden', mode !== 'oauth');
+        el.panelToken.classList.toggle('hidden', mode !== 'token');
+      }
+      el.tabOauth.addEventListener('click', () => setAuthTab('oauth'));
+      el.tabToken.addEventListener('click', () => setAuthTab('token'));
+
+      function updateAuthUI() {
+        const connected = Boolean(state.accessToken && Date.now() < state.tokenExpiresAt);
+        el.connBadge.classList.toggle('connected', connected);
+        el.connBadge.classList.toggle('warn', Boolean(state.accessToken && !connected));
+        if (connected) {
+          el.connText.textContent = state.userEmail ? `연결됨 (${state.userEmail})` : '드라이브 연결됨';
+          el.tokenTimerBadge.classList.remove('hidden');
+          el.btnSignOut.classList.remove('hidden');
+          el.btnSwitchAccount.classList.remove('hidden');
+          el.btnGoogleLogin.textContent = '세션 갱신 (1클릭 재인증)';
+        } else if (state.accessToken) {
+          el.connText.textContent = '토큰 만료됨 (재인증 필요)';
+          el.tokenTimerBadge.classList.remove('hidden');
+          el.btnSignOut.classList.remove('hidden');
+          el.btnGoogleLogin.textContent = 'Google 다시 로그인';
+        } else {
+          el.connText.textContent = '드라이브 미연결';
+          el.tokenTimerBadge.classList.add('hidden');
+          el.btnSignOut.classList.add('hidden');
+          el.btnSwitchAccount.classList.add('hidden');
+          el.btnGoogleLogin.textContent = 'Google 로그인 및 드라이브 연결';
+        }
+
+        const driveEnabled = connected && !state.isBusy;
+        el.btnRefreshDrive.disabled = !driveEnabled;
+        el.btnNewFolder.disabled = !driveEnabled;
+        el.driveSearchInput.disabled = !driveEnabled;
+        el.btnDriveSearch.disabled = !driveEnabled;
+        el.btnSetCurrentAsDest.disabled = !driveEnabled;
+        updateQueueButtons();
+      }
+
+      setInterval(() => {
+        if (!state.accessToken) return;
+        const remainSec = Math.max(0, Math.floor((state.tokenExpiresAt - Date.now()) / 1000));
+        const m = String(Math.floor(remainSec / 60)).padStart(2, '0');
+        const s = String(remainSec % 60).padStart(2, '0');
+        el.tokenTimerBadge.textContent = remainSec > 0 ? `유효 시간: ${m}:${s}` : '토큰 만료됨';
+        if (remainSec === 0) updateAuthUI();
+      }, 1000);
+
+      async function onTokenAcquired(token, expiresInSec = 3500) {
+        state.accessToken = token;
+        state.tokenExpiresAt = Date.now() + expiresInSec * 1000;
+        try {
+          const res = await driveFetch('https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress)');
+          const data = await res.json();
+          state.userEmail = data?.user?.emailAddress || data?.user?.displayName || '';
+        } catch {
+          state.userEmail = '';
+        }
+        updateAuthUI();
+        renderQueue();
+        toast('Google Drive에 연결되었습니다!', 'success');
+        state.folderStack = [{ id: 'root', name: '내 드라이브' }];
+        state.searchQuery = '';
+        el.driveSearchInput.value = '';
+        el.btnClearSearch.classList.add('hidden');
+        await loadDriveFolder('root');
+      }
+
+      function requestOAuthLogin(forceSelect = false) {
+        if (window.location.protocol === 'file:') {
+          toast('file:// 경로에서는 Google 로그인이 차단됩니다. Netlify 주소나 localhost로 열어주세요.', 'error');
+          return;
+        }
+        const clientId = el.clientIdInput.value.trim();
+        if (!clientId || !clientId.includes('.apps.googleusercontent.com')) {
+          toast('올바른 OAuth 클라이언트 ID를 입력해 주세요.', 'error');
+          return;
+        }
+        if (!(window.google && google.accounts && google.accounts.oauth2)) {
+          toast('Google 로그인 스크립트를 불러오는 중입니다. 잠시 후 다시 클릭해 주세요.', 'error');
+          return;
+        }
+        localStorage.setItem(LS_CLIENT_ID_KEY, clientId);
+        state.tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: DRIVE_SCOPE,
+          callback: (resp) => {
+            if (resp.error) {
+              toast(`Google 로그인 실패: ${resp.error_description || resp.error}`, 'error');
+              return;
+            }
+            onTokenAcquired(resp.access_token, Number(resp.expires_in) || 3500);
+          },
+          error_callback: (err) => {
+            toast(`로그인 창 오류: ${err?.message || err?.type || '팝업이 차단되었거나 닫혔습니다.'}`, 'error');
+          }
+        });
+        state.tokenClient.requestAccessToken({ prompt: forceSelect ? 'select_account' : '' });
+      }
+
+      el.btnGoogleLogin.addEventListener('click', () => requestOAuthLogin(false));
+      el.btnSwitchAccount.addEventListener('click', () => requestOAuthLogin(true));
+
+      el.btnConnectToken.addEventListener('click', async () => {
+        const token = el.manualTokenInput.value.trim();
+        if (!token) {
+          toast('액세스 토큰을 입력해 주세요.', 'error');
+          return;
+        }
+        state.accessToken = token;
+        state.tokenExpiresAt = Date.now() + 3500 * 1000;
+        try {
+          const res = await driveFetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');
+          if (!res.ok) throw new Error('토큰이 유효하지 않거나 만료되었습니다.');
+          const data = await res.json();
+          state.userEmail = data?.user?.emailAddress || '';
+          updateAuthUI();
+          renderQueue();
+          toast('액세스 토큰으로 드라이브에 연결되었습니다.', 'success');
+          state.folderStack = [{ id: 'root', name: '내 드라이브' }];
+          await loadDriveFolder('root');
+        } catch (err) {
+          state.accessToken = null;
+          state.tokenExpiresAt = 0;
+          updateAuthUI();
+          renderQueue();
+          toast(err.message || '드라이브 연결 실패', 'error');
+        }
+      });
+
+      el.btnSignOut.addEventListener('click', () => {
+        if (state.accessToken && window.google?.accounts?.oauth2?.revoke) {
+          try { google.accounts.oauth2.revoke(state.accessToken, () => {}); } catch {}
+        }
+        state.accessToken = null;
+        state.tokenExpiresAt = 0;
+        state.userEmail = '';
+        state.currentItems = [];
+        state.selectedDriveIds.clear();
+        el.driveList.innerHTML = '<div class="drive-empty">드라이브 연결이 해제되었습니다.</div>';
+        el.breadcrumb.innerHTML = '<span class="muted">Google 로그인 후 내 드라이브 폴더가 표시됩니다.</span>';
+        updateDriveSelectionUI();
+        updateAuthUI();
+        renderQueue();
+        toast('Google Drive 연결을 해제했습니다.');
+      });
+
+      async function driveFetch(url, options = {}) {
+        if (!state.accessToken) throw new Error('Google Drive에 먼저 로그인해 주세요.');
+        const headers = new Headers(options.headers || {});
+        headers.set('Authorization', `Bearer ${state.accessToken}`);
+        const res = await fetch(url, { ...options, headers });
+        if (res.status === 401) {
+          state.tokenExpiresAt = 0;
+          updateAuthUI();
+          renderQueue();
+          throw new Error('인증이 만료되었습니다. "세션 갱신" 버튼을 눌러 재로그인해 주세요.');
+        }
+        return res;
+      }
+
+      // Drive Explorer
+      function renderBreadcrumb() {
+        el.breadcrumb.innerHTML = '';
+        if (state.searchQuery) {
+          const span = document.createElement('span');
+          span.innerHTML = `검색 결과: <strong>"${escapeHtml(state.searchQuery)}"</strong>`;
+          el.breadcrumb.appendChild(span);
+          return;
+        }
+        state.folderStack.forEach((folder, idx) => {
+          if (idx > 0) {
+            const sep = document.createElement('span');
+            sep.className = 'crumb-sep';
+            sep.textContent = '›';
+            el.breadcrumb.appendChild(sep);
+          }
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'crumb-btn';
+          btn.textContent = folder.name;
+          btn.addEventListener('click', () => {
+            state.folderStack = state.folderStack.slice(0, idx + 1);
+            loadDriveFolder(folder.id);
+          });
+          el.breadcrumb.appendChild(btn);
+        });
+      }
+
+      async function loadDriveFolder(folderId, searchText = '') {
+        renderBreadcrumb();
+        el.driveList.innerHTML = '<div class="drive-empty">드라이브 목록을 불러오는 중...</div>';
+        state.selectedDriveIds.clear();
+        updateDriveSelectionUI();
+
+        try {
+          let q = '';
+          if (searchText) {
+            const escaped = searchText.replace(/'/g, "\\'");
+            q = `trashed = false and name contains '${escaped}' and (mimeType = 'application/vnd.google-apps.folder' or mimeType contains 'image/')`;
+          } else {
+            q = `trashed = false and '${folderId}' in parents and (mimeType = 'application/vnd.google-apps.folder' or mimeType contains 'image/')`;
+          }
+
+          const params = new URLSearchParams({
+            q,
+            fields: 'files(id,name,mimeType,size,modifiedTime,thumbnailLink,webViewLink,imageMediaMetadata(width,height))',
+            orderBy: 'folder,name',
+            pageSize: '200'
+          });
+          const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?${params.toString()}`);
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            throw new Error(errJson?.error?.message || `드라이브 조회 오류 (${res.status})`);
+          }
+          const data = await res.json();
+          state.currentItems = data.files || [];
+          renderDriveList();
+        } catch (err) {
+          el.driveList.innerHTML = `<div class="drive-empty" style="color:#fca5a5;">${escapeHtml(err.message)}</div>`;
+          toast(err.message, 'error');
+        }
+      }
+
+      function renderDriveList() {
+        if (!state.currentItems.length) {
+          el.driveList.innerHTML = '<div class="drive-empty">표시할 폴더나 이미지 파일이 없습니다.</div>';
+          updateDriveSelectionUI();
+          return;
+        }
+        el.driveList.innerHTML = '';
+        state.currentItems.forEach((item) => {
+          const isFolder = item.mimeType === 'application/vnd.google-apps.folder';
+          const row = document.createElement('div');
+          row.className = `drive-item ${isFolder ? 'folder' : ''}`;
+
+          if (isFolder) {
+            row.innerHTML = `
+              <div class="drive-item-icon">📁</div>
+              <div class="drive-item-info">
+                <div class="drive-item-name">${escapeHtml(item.name)}</div>
+                <div class="drive-item-meta">폴더 · 클릭해 열기</div>
+              </div>
+              <button type="button" class="btn btn-xs set-dest-btn">저장 폴더로 지정</button>
+            `;
+            row.addEventListener('click', (e) => {
+              if (e.target.closest('.set-dest-btn')) {
+                e.stopPropagation();
+                const fullPath = state.searchQuery
+                  ? item.name
+                  : [...state.folderStack.map(f => f.name), item.name].join(' › ');
+                state.destFolder = { id: item.id, name: fullPath };
+                el.destFolderLabel.textContent = fullPath;
+                toast(`업로드 대상 폴더가 "${item.name}"(으)로 지정되었습니다.`, 'success');
+                return;
+              }
+              state.searchQuery = '';
+              el.btnClearSearch.classList.add('hidden');
+              state.folderStack.push({ id: item.id, name: item.name });
+              loadDriveFolder(item.id);
+            });
+          } else {
+            const checked = state.selectedDriveIds.has(item.id);
+            const sizeStr = item.size ? formatBytes(Number(item.size)) : '';
+            const typeStr = (item.mimeType || '').replace('image/', '').toUpperCase();
+            const mw = item.imageMediaMetadata?.width;
+            const mh = item.imageMediaMetadata?.height;
+            const dimInfo = (mw && mh) ? ` · ${mw}×${mh}` : '';
+            row.innerHTML = `
+              <input type="checkbox" ${checked ? 'checked' : ''} />
+              <div class="drive-item-icon">
+                ${item.thumbnailLink ? `<img src="${item.thumbnailLink}" alt="" referrerpolicy="no-referrer" />` : '🖼️'}
+              </div>
+              <div class="drive-item-info">
+                <div class="drive-item-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
+                <div class="drive-item-meta">${typeStr}${dimInfo}${sizeStr ? ' · ' + sizeStr : ''}</div>
+              </div>
+            `;
+            const cb = row.querySelector('input[type="checkbox"]');
+            const toggleSel = (val) => {
+              if (val) state.selectedDriveIds.add(item.id);
+              else state.selectedDriveIds.delete(item.id);
+              cb.checked = val;
+              updateDriveSelectionUI();
+            };
+            cb.addEventListener('change', (e) => toggleSel(e.target.checked));
+            row.addEventListener('click', (e) => {
+              if (e.target !== cb) toggleSel(!state.selectedDriveIds.has(item.id));
+            });
+          }
+          el.driveList.appendChild(row);
+        });
+        updateDriveSelectionUI();
+      }
+
+      function updateDriveSelectionUI() {
+        const imgItems = state.currentItems.filter(i => i.mimeType !== 'application/vnd.google-apps.folder');
+        const count = state.selectedDriveIds.size;
+        el.selectedDriveCount.textContent = String(count);
+        el.btnSelectAllDrive.disabled = !state.accessToken || imgItems.length === 0 || state.isBusy;
+        el.btnClearDriveSel.disabled = count === 0 || state.isBusy;
+        el.btnAddSelectedToQueue.disabled = count === 0 || state.isBusy;
+      }
+
+      el.btnRefreshDrive.addEventListener('click', () => {
+        const cur = state.folderStack[state.folderStack.length - 1];
+        loadDriveFolder(cur.id, state.searchQuery);
+      });
+
+      el.btnDriveSearch.addEventListener('click', () => {
+        const q = el.driveSearchInput.value.trim();
+        state.searchQuery = q;
+        el.btnClearSearch.classList.toggle('hidden', !q);
+        const cur = state.folderStack[state.folderStack.length - 1];
+        loadDriveFolder(cur.id, q);
+      });
+
+      el.driveSearchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') el.btnDriveSearch.click();
+      });
+
+      el.btnClearSearch.addEventListener('click', () => {
+        state.searchQuery = '';
+        el.driveSearchInput.value = '';
+        el.btnClearSearch.classList.add('hidden');
+        const cur = state.folderStack[state.folderStack.length - 1];
+        loadDriveFolder(cur.id);
+      });
+
+      el.btnNewFolder.addEventListener('click', async () => {
+        const name = prompt('현재 위치에 만들 새 폴더 이름을 입력하세요:', 'jpg');
+        if (!name || !name.trim()) return;
+        const parent = state.folderStack[state.folderStack.length - 1];
+        try {
+          const res = await driveFetch('https://www.googleapis.com/drive/v3/files', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: name.trim(),
+              mimeType: 'application/vnd.google-apps.folder',
+              parents: [parent.id]
+            })
+          });
+          if (!res.ok) throw new Error('폴더 생성에 실패했습니다.');
+          const created = await res.json();
+          toast(`"${created.name}" 폴더를 생성했습니다.`, 'success');
+          await loadDriveFolder(parent.id);
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+
+      el.btnSetCurrentAsDest.addEventListener('click', () => {
+        const cur = state.folderStack[state.folderStack.length - 1];
+        const path = state.folderStack.map(f => f.name).join(' › ');
+        state.destFolder = { id: cur.id, name: path };
+        el.destFolderLabel.textContent = path;
+        toast(`업로드 대상 폴더: ${path}`, 'success');
+      });
+
+      el.btnSelectAllDrive.addEventListener('click', () => {
+        state.currentItems.forEach((item) => {
+          if (item.mimeType !== 'application/vnd.google-apps.folder') {
+            state.selectedDriveIds.add(item.id);
+          }
+        });
+        renderDriveList();
+      });
+
+      el.btnClearDriveSel.addEventListener('click', () => {
+        state.selectedDriveIds.clear();
+        renderDriveList();
+      });
+
+      el.btnAddSelectedToQueue.addEventListener('click', () => {
+        let added = 0;
+        state.currentItems.forEach((item) => {
+          if (!state.selectedDriveIds.has(item.id)) return;
+          if (state.jobs.some(j => j.source === 'drive' && j.driveId === item.id)) return;
+          state.jobs.push({
+            uid: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+            source: 'drive',
+            driveId: item.id,
+            name: item.name,
+            mimeType: item.mimeType,
+            origSize: Number(item.size) || 0,
+            thumbUrl: item.thumbnailLink || '',
+            origBlob: null,
+            origUrl: null,
+            origWidth: Number(item.imageMediaMetadata?.width) || 0,
+            origHeight: Number(item.imageMediaMetadata?.height) || 0,
+            outBlob: null,
+            outUrl: null,
+            outName: '',
+            outWidth: 0,
+            outHeight: 0,
+            settingsSig: '',
+            needsReconvert: false,
+            selectedForUpload: true,
+            wasAutoUncheckedAfterUpload: false,
+            uploadedId: null,
+            uploadedLink: null,
+            status: 'ready',
+            progress: 0,
+            statusText: '대기 중'
+          });
+          added++;
+        });
+        state.selectedDriveIds.clear();
+        renderDriveList();
+        renderQueue();
+        if (added > 0) toast(`${added}개 드라이브 이미지를 작업 대기열에 추가했습니다.`, 'success');
+        else toast('이미 대기열에 추가된 항목입니다.');
+      });
+
+      // Settings Bindings
+      function syncSettingsUI() {
+        const isLossy = state.format !== 'image/png';
+        el.qualityField.classList.toggle('hidden', !isLossy);
+        el.bgField.classList.toggle('hidden', state.format !== 'image/jpeg');
+        el.qualityVal.textContent = `${state.quality}%`;
+        el.qualityRange.value = String(state.quality);
+        el.bgColorPicker.value = state.bgColor;
+        el.bgColorText.textContent = state.bgColor.toUpperCase();
+        el.scaleHint.textContent = state.scale === 1 ? '1x (원본 해상도)' : `${state.scale}x 확대`;
+        el.sharpenVal.textContent = `${state.sharpen}%`;
+        el.sharpenRange.value = String(state.sharpen);
+        el.denoiseVal.textContent = `${state.denoise}%`;
+        el.denoiseRange.value = String(state.denoise);
+        el.clarityVal.textContent = `${state.clarity}%`;
+        el.clarityRange.value = String(state.clarity);
+        el.algoSelect.value = state.algo;
+        el.maxDimSelect.value = String(state.maxDim);
+        el.suffixInput.value = state.suffix;
+        el.autoScaleSuffix.checked = state.autoScaleSuffix;
+
+        el.formatGroup.querySelectorAll('.pill-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.format === state.format);
+        });
+        el.scaleGroup.querySelectorAll('.pill-btn').forEach(b => {
+          b.classList.toggle('active', Number(b.dataset.scale) === state.scale);
+        });
+      }
+
+      el.formatGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('.pill-btn');
+        if (!btn) return;
+        state.format = btn.dataset.format;
+        onSettingsChanged();
+      });
+
+      el.scaleGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('.pill-btn');
+        if (!btn) return;
+        state.scale = Number(btn.dataset.scale);
+        onSettingsChanged();
+      });
+
+      el.qualityRange.addEventListener('input', (e) => {
+        state.quality = Number(e.target.value);
+        onSettingsChanged();
+      });
+
+      document.querySelectorAll('.quality-preset').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.quality = Number(btn.dataset.q);
+          onSettingsChanged();
+        });
+      });
+
+      el.bgColorPicker.addEventListener('input', (e) => {
+        state.bgColor = e.target.value;
+        document.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', s.dataset.color.toLowerCase() === state.bgColor.toLowerCase()));
+        onSettingsChanged();
+      });
+
+      document.querySelectorAll('.swatch').forEach((sw) => {
+        sw.addEventListener('click', () => {
+          state.bgColor = sw.dataset.color;
+          document.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', s === sw));
+          onSettingsChanged();
+        });
+      });
+
+      el.algoSelect.addEventListener('change', (e) => { state.algo = e.target.value; onSettingsChanged(); });
+      el.maxDimSelect.addEventListener('change', (e) => { state.maxDim = Number(e.target.value); onSettingsChanged(); });
+      el.sharpenRange.addEventListener('input', (e) => { state.sharpen = Number(e.target.value); onSettingsChanged(); });
+      el.denoiseRange.addEventListener('input', (e) => { state.denoise = Number(e.target.value); onSettingsChanged(); });
+      el.clarityRange.addEventListener('input', (e) => { state.clarity = Number(e.target.value); onSettingsChanged(); });
+      el.suffixInput.addEventListener('input', (e) => { state.suffix = e.target.value; onSettingsChanged(); });
+      el.autoScaleSuffix.addEventListener('change', (e) => { state.autoScaleSuffix = e.target.checked; onSettingsChanged(); });
+
+      el.btnResetSettings.addEventListener('click', () => {
+        state.format = 'image/jpeg';
+        state.quality = 92;
+        state.bgColor = '#ffffff';
+        state.scale = 1;
+        state.algo = 'smart';
+        state.maxDim = 0;
+        state.sharpen = 0;
+        state.denoise = 0;
+        state.clarity = 0;
+        state.suffix = '';
+        state.autoScaleSuffix = true;
+        onSettingsChanged();
+        toast('변환 설정을 기본값으로 초기화했습니다.');
+      });
+
+      // Local File Dropzone
+      function probeImageDims(url, job) {
+        const img = new Image();
+        img.onload = () => {
+          if (img.naturalWidth && img.naturalHeight) {
+            job.origWidth = img.naturalWidth;
+            job.origHeight = img.naturalHeight;
+            renderQueue();
+          }
+        };
+        img.src = url;
+      }
+
+      function addLocalFiles(fileList) {
+        let added = 0;
+        Array.from(fileList).forEach((file) => {
+          if (!file.type.startsWith('image/')) return;
+          const origUrl = URL.createObjectURL(file);
+          const job = {
+            uid: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+            source: 'local',
+            driveId: null,
+            name: file.name,
+            mimeType: file.type,
+            origSize: file.size,
+            thumbUrl: origUrl,
+            origBlob: file,
+            origUrl,
+            origWidth: 0,
+            origHeight: 0,
+            outBlob: null,
+            outUrl: null,
+            outName: '',
+            outWidth: 0,
+            outHeight: 0,
+            settingsSig: '',
+            needsReconvert: false,
+            selectedForUpload: true,
+            wasAutoUncheckedAfterUpload: false,
+            uploadedId: null,
+            uploadedLink: null,
+            status: 'ready',
+            progress: 0,
+            statusText: '대기 중'
+          };
+          state.jobs.push(job);
+          probeImageDims(origUrl, job);
+          added++;
+        });
+        if (added > 0) {
+          renderQueue();
+          toast(`${added}개 로컬 이미지를 대기열에 추가했습니다.`, 'success');
+        }
+      }
+
+      el.dropzone.addEventListener('click', () => el.localFileInput.click());
+      el.localFileInput.addEventListener('change', (e) => {
+        addLocalFiles(e.target.files);
+        e.target.value = '';
+      });
+      el.dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.dropzone.classList.add('dragover');
+      });
+      el.dropzone.addEventListener('dragleave', () => el.dropzone.classList.remove('dragover'));
+      el.dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.dropzone.classList.remove('dragover');
+        addLocalFiles(e.dataTransfer.files);
+      });
+
+      // Queue Selection Controls
+      el.btnSelectAllQueue.addEventListener('click', () => {
+        state.jobs.forEach((j) => {
+          j.selectedForUpload = true;
+          j.wasAutoUncheckedAfterUpload = false;
+        });
+        renderQueue();
+      });
+
+      el.btnSelectUnuploadedQueue.addEventListener('click', () => {
+        state.jobs.forEach((j) => {
+          j.selectedForUpload = (j.status !== 'uploaded' || j.needsReconvert);
+          j.wasAutoUncheckedAfterUpload = false;
+        });
+        renderQueue();
+      });
+
+      el.btnDeselectAllQueue.addEventListener('click', () => {
+        state.jobs.forEach((j) => {
+          j.selectedForUpload = false;
+          j.wasAutoUncheckedAfterUpload = false;
+        });
+        renderQueue();
+      });
+
+      // Memory-efficient Inline Web Worker
+      const workerCode = `
+        function lanczos(x) {
+          if (x === 0) return 1;
+          const a = 3;
+          if (x <= -a || x >= a) return 0;
+          const pix = Math.PI * x;
+          return (a * Math.sin(pix) * Math.sin(pix / a)) / (pix * pix);
+        }
+
+        function resizeLanczos3(src, sw, sh, dw, dh, onProgress) {
+          const tmp = new Uint8ClampedArray(dw * sh * 4);
+          const dst = new Uint8ClampedArray(dw * dh * 4);
+          const rx = sw / dw;
+          const ry = sh / dh;
+          const sxSupport = Math.max(1, rx) * 3;
+          const sySupport = Math.max(1, ry) * 3;
+          const sxScale = Math.max(1, rx);
+          const syScale = Math.max(1, ry);
+
+          const xLeft = new Int32Array(dw);
+          const xCount = new Int32Array(dw);
+          const xWeights = new Array(dw);
+          for (let dx = 0; dx < dw; dx++) {
+            const center = (dx + 0.5) * rx - 0.5;
+            const left = Math.max(0, Math.floor(center - sxSupport));
+            const right = Math.min(sw - 1, Math.ceil(center + sxSupport));
+            const len = right - left + 1;
+            const w = new Float32Array(len);
+            let sum = 0;
+            for (let i = 0; i < len; i++) {
+              const val = lanczos((left + i - center) / sxScale);
+              w[i] = val;
+              sum += val;
+            }
+            if (sum !== 0) for (let i = 0; i < len; i++) w[i] /= sum;
+            xLeft[dx] = left;
+            xCount[dx] = len;
+            xWeights[dx] = w;
+          }
+
+          for (let y = 0; y < sh; y++) {
+            const rowOff = y * sw * 4;
+            const outRow = y * dw * 4;
+            for (let dx = 0; dx < dw; dx++) {
+              const left = xLeft[dx];
+              const len = xCount[dx];
+              const w = xWeights[dx];
+              let r = 0, g = 0, b = 0, a = 0;
+              for (let i = 0; i < len; i++) {
+                const idx = rowOff + (left + i) * 4;
+                const wi = w[i];
+                r += src[idx] * wi;
+                g += src[idx + 1] * wi;
+                b += src[idx + 2] * wi;
+                a += src[idx + 3] * wi;
+              }
+              const oi = outRow + dx * 4;
+              tmp[oi] = Math.max(0, Math.min(255, Math.round(r)));
+              tmp[oi + 1] = Math.max(0, Math.min(255, Math.round(g)));
+              tmp[oi + 2] = Math.max(0, Math.min(255, Math.round(b)));
+              tmp[oi + 3] = Math.max(0, Math.min(255, Math.round(a)));
+            }
+            if ((y & 31) === 0) onProgress(Math.round((y / sh) * 45));
+          }
+
+          for (let dy = 0; dy < dh; dy++) {
+            const center = (dy + 0.5) * ry - 0.5;
+            const top = Math.max(0, Math.floor(center - sySupport));
+            const bottom = Math.min(sh - 1, Math.ceil(center + sySupport));
+            const len = bottom - top + 1;
+            const w = new Float32Array(len);
+            let sum = 0;
+            for (let i = 0; i < len; i++) {
+              const val = lanczos((top + i - center) / syScale);
+              w[i] = val;
+              sum += val;
+            }
+            if (sum !== 0) for (let i = 0; i < len; i++) w[i] /= sum;
+
+            const outRow = dy * dw * 4;
+            for (let x = 0; x < dw; x++) {
+              let r = 0, g = 0, b = 0, a = 0;
+              for (let i = 0; i < len; i++) {
+                const idx = ((top + i) * dw + x) * 4;
+                const wi = w[i];
+                r += tmp[idx] * wi;
+                g += tmp[idx + 1] * wi;
+                b += tmp[idx + 2] * wi;
+                a += tmp[idx + 3] * wi;
+              }
+              const oi = outRow + x * 4;
+              dst[oi] = Math.max(0, Math.min(255, Math.round(r)));
+              dst[oi + 1] = Math.max(0, Math.min(255, Math.round(g)));
+              dst[oi + 2] = Math.max(0, Math.min(255, Math.round(b)));
+              dst[oi + 3] = Math.max(0, Math.min(255, Math.round(a)));
+            }
+            if ((dy & 31) === 0) onProgress(45 + Math.round((dy / dh) * 40));
+          }
+          return dst;
+        }
+
+        function boxBlur3(src, w, h) {
+          const out = new Uint8ClampedArray(src.length);
+          for (let y = 0; y < h; y++) {
+            const y0 = Math.max(0, y - 1), y2 = Math.min(h - 1, y + 1);
+            for (let x = 0; x < w; x++) {
+              const x0 = Math.max(0, x - 1), x2 = Math.min(w - 1, x + 1);
+              let r = 0, g = 0, b = 0;
+              for (let yy = y0; yy <= y2; yy++) {
+                for (let xx = x0; xx <= x2; xx++) {
+                  const i = (yy * w + xx) * 4;
+                  r += src[i]; g += src[i + 1]; b += src[i + 2];
+                }
+              }
+              const cnt = (y2 - y0 + 1) * (x2 - x0 + 1);
+              const oi = (y * w + x) * 4;
+              out[oi] = r / cnt; out[oi + 1] = g / cnt; out[oi + 2] = b / cnt; out[oi + 3] = src[oi + 3];
+            }
+          }
+          return out;
+        }
+
+        function applyFilters(data, w, h, sharpen, denoise, clarity) {
+          let buf = data;
+          if (denoise > 0) {
+            const strength = (denoise / 100) * 0.65;
+            const threshold = 18 + (denoise / 100) * 28;
+            const blur = boxBlur3(buf, w, h);
+            const out = new Uint8ClampedArray(buf.length);
+            for (let i = 0; i < buf.length; i += 4) {
+              const dr = Math.abs(buf[i] - blur[i]);
+              const dg = Math.abs(buf[i + 1] - blur[i + 1]);
+              const db = Math.abs(buf[i + 2] - blur[i + 2]);
+              const diff = (dr + dg + db) / 3;
+              const mix = diff < threshold ? strength * (1 - diff / threshold) : 0;
+              out[i] = buf[i] + (blur[i] - buf[i]) * mix;
+              out[i + 1] = buf[i + 1] + (blur[i + 1] - buf[i + 1]) * mix;
+              out[i + 2] = buf[i + 2] + (blur[i + 2] - buf[i + 2]) * mix;
+              out[i + 3] = buf[i + 3];
+            }
+            buf = out;
+          }
+          if (sharpen > 0 || clarity > 0) {
+            const blur = boxBlur3(buf, w, h);
+            const amt = (sharpen / 100) * 1.35;
+            const cl = (clarity / 100) * 0.45;
+            for (let i = 0; i < buf.length; i += 4) {
+              for (let c = 0; c < 3; c++) {
+                let v = buf[i + c];
+                if (amt > 0) v = v + (v - blur[i + c]) * amt;
+                if (cl > 0) {
+                  const mid = (v - 128) * (1 + cl) + 128;
+                  v = v * 0.5 + mid * 0.5;
+                }
+                buf[i + c] = Math.max(0, Math.min(255, Math.round(v)));
+              }
+            }
+          }
+          return buf;
+        }
+
+        self.onmessage = (e) => {
+          try {
+            const { srcBuffer, sw, sh, dw, dh, doLanczos, sharpen, denoise, clarity } = e.data;
+            const src = new Uint8ClampedArray(srcBuffer);
+            let out;
+            if (doLanczos && (sw !== dw || sh !== dh)) {
+              out = resizeLanczos3(src, sw, sh, dw, dh, (p) => self.postMessage({ type: 'progress', progress: p }));
+            } else {
+              out = src;
+              self.postMessage({ type: 'progress', progress: 80 });
+            }
+            if (sharpen > 0 || denoise > 0 || clarity > 0) {
+              out = applyFilters(out, dw, dh, sharpen, denoise, clarity);
+            }
+            self.postMessage({ type: 'done', buffer: out.buffer, width: dw, height: dh }, [out.buffer]);
+          } catch (err) {
+            self.postMessage({ type: 'error', message: err?.message || String(err) });
+          }
+        };
+      `;
+
+      const workerBlobUrl = URL.createObjectURL(new Blob([workerCode], { type: 'application/javascript' }));
+
+      function runWorkerTask(payload, onProgress) {
+        return new Promise((resolve, reject) => {
+          const worker = new Worker(workerBlobUrl);
+          worker.onmessage = (e) => {
+            if (e.data.type === 'progress') {
+              onProgress?.(e.data.progress);
+            } else if (e.data.type === 'done') {
+              worker.terminate();
+              resolve(e.data);
+            } else if (e.data.type === 'error') {
+              worker.terminate();
+              reject(new Error(e.data.message || '워커 처리 오류'));
+            }
+          };
+          worker.onerror = (err) => {
+            worker.terminate();
+            reject(new Error(err.message || '이미지 처리 워커 오류'));
+          };
+          worker.postMessage(payload, [payload.srcBuffer]);
+        });
+      }
+
+      function drawMultistepCanvas(bitmap, sw, sh, dw, dh, outCtx, format, bgColor, nearest) {
+        if (format === 'image/jpeg') {
+          outCtx.fillStyle = bgColor;
+          outCtx.fillRect(0, 0, dw, dh);
+        }
+        if (nearest) {
+          outCtx.imageSmoothingEnabled = false;
+          outCtx.drawImage(bitmap, 0, 0, dw, dh);
+          return;
+        }
+        if (dw > sw * 1.5 || dh > sh * 1.5) {
+          let curCanvas = document.createElement('canvas');
+          curCanvas.width = sw;
+          curCanvas.height = sh;
+          curCanvas.getContext('2d').drawImage(bitmap, 0, 0);
+          let cw = sw, ch = sh;
+          while (cw * 1.5 < dw || ch * 1.5 < dh) {
+            const nw = Math.min(dw, Math.round(cw * 1.5));
+            const nh = Math.min(dh, Math.round(ch * 1.5));
+            const step = document.createElement('canvas');
+            step.width = nw;
+            step.height = nh;
+            const sctx = step.getContext('2d');
+            sctx.imageSmoothingEnabled = true;
+            sctx.imageSmoothingQuality = 'high';
+            sctx.drawImage(curCanvas, 0, 0, nw, nh);
+            curCanvas.width = 0; curCanvas.height = 0;
+            curCanvas = step;
+            cw = nw; ch = nh;
+          }
+          outCtx.imageSmoothingEnabled = true;
+          outCtx.imageSmoothingQuality = 'high';
+          outCtx.drawImage(curCanvas, 0, 0, dw, dh);
+          curCanvas.width = 0; curCanvas.height = 0;
+        } else {
+          outCtx.imageSmoothingEnabled = true;
+          outCtx.imageSmoothingQuality = 'high';
+          outCtx.drawImage(bitmap, 0, 0, dw, dh);
+        }
+      }
+
+      async function downloadDriveBlob(job) {
+        job.status = 'downloading';
+        job.statusText = '드라이브에서 다운로드 중...';
+        job.progress = 5;
+        renderQueue();
+
+        const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(job.driveId)}?alt=media`);
+        if (!res.ok) throw new Error(`드라이브 다운로드 실패 (${res.status})`);
+
+        const total = Number(res.headers.get('Content-Length')) || job.origSize || 0;
+        if (res.body && res.body.getReader) {
+          const reader = res.body.getReader();
+          const chunks = [];
+          let received = 0;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            received += value.length;
+            if (total > 0) {
+              job.progress = Math.min(99, Math.round((received / total) * 100));
+              job.statusText = `다운로드 중... ${job.progress}%`;
+              updateJobCardDOM(job);
+            }
+          }
+          const blob = new Blob(chunks, { type: job.mimeType || 'image/png' });
+          job.origBlob = blob;
+          job.origSize = blob.size;
+        } else {
+          const blob = await res.blob();
+          job.origBlob = blob;
+          job.origSize = blob.size;
+        }
+
+        if (job.origUrl) URL.revokeObjectURL(job.origUrl);
+        job.origUrl = URL.createObjectURL(job.origBlob);
+        job.thumbUrl = job.origUrl;
+      }
+
+      async function processJob(job) {
+        if (!job.origBlob) {
+          if (job.source === 'drive') {
+            await downloadDriveBlob(job);
+          } else {
+            throw new Error('원본 파일 데이터가 없습니다.');
+          }
+        }
+
+        job.status = 'processing';
+        job.progress = 5;
+        job.statusText = '이미지 디코딩 중...';
+        renderQueue();
+
+        const bitmap = await createImageBitmap(job.origBlob);
+        const sw = bitmap.width;
+        const sh = bitmap.height;
+        job.origWidth = sw;
+        job.origHeight = sh;
+
+        const { dw, dh, cappedReason } = computeTargetDims(sw, sh);
+        if (cappedReason) {
+          toast(`${job.name}: ${cappedReason}으로 인해 ${dw}×${dh}로 자동 조정되었습니다.`, 'info');
+        }
+
+        const outPixels = dw * dh;
+        const hasFilters = state.sharpen > 0 || state.denoise > 0 || state.clarity > 0;
+        const useLanczosWorker =
+          (state.algo === 'lanczos3' && (dw !== sw || dh !== sh)) ||
+          (state.algo === 'smart' && (dw !== sw || dh !== sh) && outPixels <= WORKER_LANCZOS_LIMIT_PIXELS);
+
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = dw;
+        outCanvas.height = dh;
+        const outCtx = outCanvas.getContext('2d', { alpha: state.format !== 'image/jpeg' });
+
+        let workerDone = false;
+
+        if (useLanczosWorker || (hasFilters && outPixels <= 70_000_000)) {
+          try {
+            const doLanczos = useLanczosWorker;
+            const workW = doLanczos ? sw : dw;
+            const workH = doLanczos ? sh : dh;
+
+            const tmpCanvas = document.createElement('canvas');
+            tmpCanvas.width = workW;
+            tmpCanvas.height = workH;
+            const tmpCtx = tmpCanvas.getContext('2d');
+            drawMultistepCanvas(bitmap, sw, sh, workW, workH, tmpCtx, state.format, state.bgColor, state.algo === 'nearest');
+
+            const imgData = tmpCtx.getImageData(0, 0, workW, workH);
+            tmpCanvas.width = 0; tmpCanvas.height = 0;
+
+            job.statusText = doLanczos
+              ? `Lanczos-3 업스케일 중 (${dw}×${dh})...`
+              : `후처리 필터 적용 중 (${dw}×${dh})...`;
+            updateJobCardDOM(job);
+
+            const result = await runWorkerTask({
+              srcBuffer: imgData.data.buffer,
+              sw: workW,
+              sh: workH,
+              dw,
+              dh,
+              doLanczos,
+              sharpen: state.sharpen,
+              denoise: state.denoise,
+              clarity: state.clarity
+            }, (p) => {
+              job.progress = Math.max(10, Math.min(90, p));
+              job.statusText = `처리 중 (${dw}×${dh})... ${job.progress}%`;
+              updateJobCardDOM(job);
+            });
+
+            const outImgData = new ImageData(new Uint8ClampedArray(result.buffer), result.width, result.height);
+            outCtx.putImageData(outImgData, 0, 0);
+            workerDone = true;
+          } catch {
+            toast(`${job.name}: 초고해상도 메모리 보호를 위해 고속 다단계 보간으로 자동 전환했습니다.`, 'info');
+            workerDone = false;
+          }
+        }
+
+        if (!workerDone) {
+          job.statusText = `고속 다단계 업스케일 중 (${dw}×${dh})...`;
+          job.progress = 55;
+          updateJobCardDOM(job);
+          drawMultistepCanvas(bitmap, sw, sh, dw, dh, outCtx, state.format, state.bgColor, state.algo === 'nearest');
+        }
+
+        bitmap.close();
+
+        job.statusText = `파일 인코딩 중 (${dw}×${dh})...`;
+        job.progress = 94;
+        updateJobCardDOM(job);
+
+        const qParam = state.format === 'image/png' ? undefined : state.quality / 100;
+        const outBlob = await new Promise((resolve, reject) => {
+          outCanvas.toBlob((b) => {
+            if (b) resolve(b);
+            else reject(new Error(`이미지 인코딩 실패 (${dw}×${dh} — 해상도를 한 단계 낮춰 보세요)`));
+          }, state.format, qParam);
+        });
+
+        outCanvas.width = 0;
+        outCanvas.height = 0;
+
+        if (job.outUrl) URL.revokeObjectURL(job.outUrl);
+        job.outBlob = outBlob;
+        job.outUrl = URL.createObjectURL(outBlob);
+        job.outName = buildOutputFileName(job.name);
+        job.outWidth = dw;
+        job.outHeight = dh;
+        job.settingsSig = getSettingsSignature();
+        job.needsReconvert = false;
+        job.uploadedId = null;
+        job.uploadedLink = null;
+        if (job.wasAutoUncheckedAfterUpload) {
+          job.selectedForUpload = true;
+          job.wasAutoUncheckedAfterUpload = false;
+        }
+        job.status = 'converted';
+        job.progress = 100;
+        job.statusText = `변환 완료 (${dw}×${dh})`;
+        renderQueue();
+      }
+
+      async function uploadJobToDrive(job) {
+        if (!job.outBlob) throw new Error('먼저 이미지를 변환해 주세요.');
+        if (!state.accessToken) throw new Error('Google Drive에 먼저 로그인해 주세요.');
+
+        job.status = 'uploading';
+        job.progress = 2;
+        job.statusText = '드라이브 업로드 세션 생성 중...';
+        renderQueue();
+
+        const metadata = { name: job.outName || buildOutputFileName(job.name) };
+        if (state.destFolder && state.destFolder.id && state.destFolder.id !== 'root') {
+          metadata.parents = [state.destFolder.id];
+        }
+
+        const initRes = await driveFetch(
+          'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink,size',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json; charset=UTF-8',
+              'X-Upload-Content-Type': job.outBlob.type || state.format,
+              'X-Upload-Content-Length': String(job.outBlob.size)
+            },
+            body: JSON.stringify(metadata)
+          }
+        );
+
+        if (!initRes.ok) {
+          const errText = await initRes.text();
+          throw new Error(`업로드 초기화 실패 (${initRes.status}): ${errText.slice(0, 120)}`);
+        }
+
+        const uploadUrl = initRes.headers.get('Location');
+        if (!uploadUrl) throw new Error('드라이브 업로드 URL(Location)을 받지 못했습니다.');
+
+        const uploadedData = await new Promise((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('PUT', uploadUrl, true);
+          xhr.setRequestHeader('Content-Type', job.outBlob.type || state.format);
+          xhr.upload.onprogress = (e) => {
+            if (e.lengthComputable) {
+              const pct = Math.min(99, Math.round((e.loaded / e.total) * 100));
+              job.progress = pct;
+              job.statusText = `드라이브 업로드 중... ${pct}%`;
+              updateJobCardDOM(job);
+            }
+          };
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try { resolve(JSON.parse(xhr.responseText)); }
+              catch { resolve({}); }
+            } else {
+              reject(new Error(`업로드 실패 (${xhr.status})`));
+            }
+          };
+          xhr.onerror = () => reject(new Error('네트워크 오류로 업로드에 실패했습니다.'));
+          xhr.send(job.outBlob);
+        });
+
+        job.uploadedId = uploadedData.id || null;
+        job.uploadedLink = uploadedData.webViewLink || (uploadedData.id ? `https://drive.google.com/file/d/${uploadedData.id}/view` : null);
+        job.status = 'uploaded';
+        job.progress = 100;
+        job.statusText = `드라이브 업로드 완료 (${job.outWidth}×${job.outHeight})`;
+        job.selectedForUpload = false;
+        job.wasAutoUncheckedAfterUpload = true;
+        renderQueue();
+      }
+
+      async function uploadSingleJob(job) {
+        if (state.isBusy) return;
+        state.isBusy = true;
+        updateAuthUI();
+        updateDriveSelectionUI();
+        renderQueue();
+        try {
+          await uploadJobToDrive(job);
+          toast(`"${job.outName}" 드라이브 업로드 완료!`, 'success');
+          const cur = state.folderStack[state.folderStack.length - 1];
+          if (cur && state.destFolder && cur.id === state.destFolder.id && state.accessToken) {
+            loadDriveFolder(cur.id, state.searchQuery);
+          }
+        } catch (err) {
+          job.status = 'error';
+          job.statusText = err.message || '업로드 실패';
+          toast(err.message || '업로드 실패', 'error');
+        } finally {
+          state.isBusy = false;
+          updateAuthUI();
+          updateDriveSelectionUI();
+          renderQueue();
+        }
+      }
+
+      function updateJobCardDOM(job) {
+        const card = el.queueList.querySelector(`[data-uid="${job.uid}"]`);
+        if (!card) return;
+        const bar = card.querySelector('.progress-bar');
+        const txt = card.querySelector('.job-status-text');
+        if (bar) bar.style.width = `${job.progress}%`;
+        if (txt) txt.textContent = job.statusText;
+      }
+
+      function updateQueueStats() {
+        const total = state.jobs.length;
+        const origSum = state.jobs.reduce((acc, j) => acc + (j.origSize || 0), 0);
+        const convertedJobs = state.jobs.filter(j => j.outBlob);
+        const outSum = convertedJobs.reduce((acc, j) => acc + j.outBlob.size, 0);
+
+        el.statCount.textContent = `${total}장`;
+        el.statOrigSize.textContent = formatBytes(origSum);
+        el.statOutSize.textContent = convertedJobs.length ? formatBytes(outSum) : '-';
+
+        if (convertedJobs.length) {
+          const origConvertedSum = convertedJobs.reduce((acc, j) => acc + (j.origSize || 0), 0);
+          if (origConvertedSum > 0) {
+            const diffPct = ((outSum - origConvertedSum) / origConvertedSum) * 100;
+            const sign = diffPct > 0 ? '+' : '';
+            el.statDiff.textContent = `${sign}${diffPct.toFixed(1)}%`;
+            el.statDiff.style.color = diffPct <= 0 ? '#6ee7b7' : '#fcd34d';
+          } else {
+            el.statDiff.textContent = '-';
+          }
+        } else {
+          el.statDiff.textContent = '-';
+          el.statDiff.style.color = '';
+        }
+      }
+
+      function updateQueueButtons() {
+        const total = state.jobs.length;
+        const hasJobs = total > 0;
+        const hasStale = state.jobs.some(j => j.needsReconvert);
+        const selectedCount = state.jobs.filter(j => j.selectedForUpload).length;
+        const selectedUploadableCount = state.jobs.filter(j => j.selectedForUpload && j.outBlob && !j.needsReconvert).length;
+        const hasConverted = state.jobs.some(j => j.outBlob);
+        const canUpload = Boolean(state.accessToken && Date.now() < state.tokenExpiresAt);
+
+        el.staleNotice.classList.toggle('hidden', !hasStale);
+        el.queueSelectBar.classList.toggle('hidden', !hasJobs);
+        el.uploadSelCountBadge.textContent = `${selectedCount} / ${total}장 선택`;
+
+        el.btnSelectAllQueue.disabled = !hasJobs || state.isBusy;
+        el.btnSelectUnuploadedQueue.disabled = !hasJobs || state.isBusy;
+        el.btnDeselectAllQueue.disabled = selectedCount === 0 || state.isBusy;
+
+        el.btnClearQueue.disabled = !hasJobs || state.isBusy;
+        el.btnConvertAll.disabled = !hasJobs || state.isBusy;
+        el.btnConvertAll.textContent = hasStale ? '새 설정으로 다시 변환' : '변환만 실행 (미리보기/로컬)';
+        el.btnConvertAll.classList.toggle('btn-amber', hasStale);
+        el.btnConvertAll.classList.toggle('btn-primary', !hasStale);
+
+        el.btnRunPipeline.textContent = selectedCount > 0
+          ? `원클릭: 선택 파일 변환 후 업로드 (${selectedCount}장)`
+          : '원클릭: 선택 파일 변환 후 업로드';
+        el.btnRunPipeline.disabled = selectedCount === 0 || !canUpload || state.isBusy;
+
+        el.btnUploadConverted.textContent = selectedUploadableCount > 0
+          ? `선택 파일 드라이브 업로드 (${selectedUploadableCount}장)`
+          : '선택 파일 드라이브 업로드';
+        el.btnUploadConverted.disabled = selectedUploadableCount === 0 || !canUpload || state.isBusy;
+
+        el.btnDownloadZip.disabled = !hasConverted || state.isBusy;
+      }
+
+      function renderQueue() {
+        updateQueueStats();
+        updateQueueButtons();
+
+        if (!state.jobs.length) {
+          el.queueList.innerHTML = '<div class="drive-empty">위 드라이브 탐색기에서 이미지를 선택해 추가하거나, 로컬 이미지를 끌어다 놓으세요.</div>';
+          return;
+        }
+
+        const canUpload = Boolean(state.accessToken && Date.now() < state.tokenExpiresAt);
+        el.queueList.innerHTML = '';
+
+        state.jobs.forEach((job) => {
+          const card = document.createElement('div');
+          const selClass = job.selectedForUpload ? 'selected-upload' : '';
+          card.className = `job-card ${selClass} ${job.needsReconvert ? 'stale' : ''}`;
+          card.dataset.uid = job.uid;
+
+          const srcTag = job.source === 'drive'
+            ? '<span class="tag tag-drive">Drive</span>'
+            : '<span class="tag tag-local">로컬</span>';
+
+          const selTag = job.selectedForUpload
+            ? '<span class="tag tag-selected">업로드 선택됨</span>'
+            : '';
+
+          let stTag = '';
+          if (job.needsReconvert) stTag = '<span class="tag tag-stale">설정 변경됨 · 재변환 필요</span>';
+          else if (job.status === 'uploaded') stTag = '<span class="tag tag-done">업로드 완료</span>';
+          else if (job.status === 'converted') stTag = '<span class="tag tag-done">변환 완료</span>';
+          else if (job.status === 'error') stTag = '<span class="tag tag-err">오류</span>';
+          else if (['downloading', 'processing', 'uploading'].includes(job.status)) stTag = '<span class="tag tag-work">진행 중</span>';
+
+          let dimHtml = '';
+          if (job.origWidth && job.origHeight) {
+            const target = computeTargetDims(job.origWidth, job.origHeight);
+            if (job.outBlob && !job.needsReconvert) {
+              dimHtml = `<span class="dim-highlight">${job.origWidth}×${job.origHeight} → ${job.outWidth}×${job.outHeight}</span>`;
+            } else {
+              dimHtml = `<span class="dim-preview">${job.origWidth}×${job.origHeight} → ${target.dw}×${target.dh} (예정)</span>`;
+            }
+          } else if (state.scale > 1) {
+            dimHtml = `<span class="dim-preview">${state.scale}x 업스케일 예정</span>`;
+          }
+
+          const sizeStr = job.origSize ? formatBytes(job.origSize) : '';
+          const outSizeStr = (job.outBlob && !job.needsReconvert) ? ` → ${formatBytes(job.outBlob.size)}` : '';
+          const barClass = job.status === 'error'
+            ? 'error'
+            : (job.needsReconvert ? 'stale' : ((job.status === 'uploaded' || job.status === 'converted') ? 'done' : ''));
+          const displayName = (job.outBlob && !job.needsReconvert) ? job.outName : buildOutputFileName(job.name);
+          const canUploadSingle = Boolean(job.outBlob && !job.needsReconvert && canUpload && !state.isBusy);
+
+          card.innerHTML = `
+            <div class="job-check-wrap">
+              <input
+                type="checkbox"
+                class="job-upload-cb"
+                title="드라이브 업로드 대상 선택"
+                ${job.selectedForUpload ? 'checked' : ''}
+                ${state.isBusy ? 'disabled' : ''}
+              />
+            </div>
+            <div class="job-thumb" title="클릭하여 업로드 선택 토글">
+              ${job.outUrl || job.thumbUrl
+                ? `<img src="${job.outUrl || job.thumbUrl}" alt="" referrerpolicy="no-referrer" />`
+                : '🖼️'}
+            </div>
+            <div class="job-main">
+              <div class="job-name" title="${escapeHtml(displayName)}">${escapeHtml(displayName)}</div>
+              <div class="job-meta">
+                ${srcTag}
+                ${selTag}
+                ${stTag}
+                ${dimHtml}
+                ${sizeStr ? `<span>${sizeStr}${outSizeStr}</span>` : ''}
+                <span class="job-status-text muted">${escapeHtml(job.statusText)}</span>
+              </div>
+              <div class="progress-wrap">
+                <div class="progress-bar ${barClass}" style="width:${job.progress}%"></div>
+              </div>
+            </div>
+            <div class="job-actions">
+              ${job.outBlob && job.origUrl ? `<button type="button" class="btn btn-xs btn-compare">비교</button>` : ''}
+              ${job.outBlob ? `<button type="button" class="btn btn-xs btn-dl">PC 저장</button>` : ''}
+              ${job.outBlob && !job.needsReconvert ? `<button type="button" class="btn btn-xs btn-sky btn-single-upload" ${canUploadSingle ? '' : 'disabled'}>${job.status === 'uploaded' ? '재업로드' : 'Drive 업로드'}</button>` : ''}
+              ${job.uploadedLink && !job.needsReconvert ? `<a href="${job.uploadedLink}" target="_blank" rel="noopener" class="btn btn-xs btn-green">Drive 보기</a>` : ''}
+              <button type="button" class="btn btn-xs btn-danger btn-remove" ${state.isBusy ? 'disabled' : ''}>삭제</button>
+            </div>
+          `;
+
+          const cb = card.querySelector('.job-upload-cb');
+          const toggleCheck = (val) => {
+            if (state.isBusy) return;
+            job.selectedForUpload = val;
+            job.wasAutoUncheckedAfterUpload = false;
+            renderQueue();
+          };
+          cb.addEventListener('change', (e) => toggleCheck(e.target.checked));
+          card.querySelector('.job-thumb')?.addEventListener('click', () => toggleCheck(!job.selectedForUpload));
+          card.querySelector('.btn-compare')?.addEventListener('click', () => openCompareModal(job));
+          card.querySelector('.btn-dl')?.addEventListener('click', () => triggerDownload(job.outBlob, job.outName));
+          card.querySelector('.btn-single-upload')?.addEventListener('click', () => uploadSingleJob(job));
+          card.querySelector('.btn-remove')?.addEventListener('click', () => {
+            if (job.origUrl) URL.revokeObjectURL(job.origUrl);
+            if (job.outUrl) URL.revokeObjectURL(job.outUrl);
+            state.jobs = state.jobs.filter(j => j.uid !== job.uid);
+            renderQueue();
+          });
+
+          el.queueList.appendChild(card);
+        });
+      }
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+
+      async function runBatch({ doConvert, doUpload }) {
+        if (state.isBusy) return;
+
+        let targetJobs = [];
+        if (doConvert && doUpload) {
+          targetJobs = state.jobs.filter(j => j.selectedForUpload);
+        } else if (!doConvert && doUpload) {
+          targetJobs = state.jobs.filter(j => j.selectedForUpload && j.outBlob && !j.needsReconvert);
+        } else {
+          // Convert only: prioritize pending/stale/error jobs; if all are up-to-date, reconvert all
+          const pending = state.jobs.filter(j => !j.outBlob || j.needsReconvert || j.status === 'error');
+          targetJobs = pending.length ? pending : [...state.jobs];
+        }
+
+        if (!targetJobs.length) {
+          toast('처리할 선택된 파일이 없습니다.', 'error');
+          return;
+        }
+
+        state.isBusy = true;
+        updateAuthUI();
+        updateDriveSelectionUI();
+        renderQueue();
+
+        let okCount = 0;
+        let errCount = 0;
+
+        for (const job of targetJobs) {
+          try {
+            if (doConvert) {
+              const needsWork = !doUpload || !job.outBlob || job.needsReconvert || job.status === 'error';
+              if (needsWork) {
+                await processJob(job);
+              }
+            }
+            if (doUpload && job.outBlob && !job.needsReconvert) {
+              await uploadJobToDrive(job);
+            }
+            okCount++;
+          } catch (err) {
+            errCount++;
+            job.status = 'error';
+            job.statusText = err.message || '처리 중 오류 발생';
+            renderQueue();
+          }
+        }
+
+        state.isBusy = false;
+        updateAuthUI();
+        updateDriveSelectionUI();
+        renderQueue();
+
+        if (errCount === 0) {
+          toast(`선택한 ${okCount}개 작업이 완료되었습니다!`, 'success');
+        } else {
+          toast(`완료 ${okCount}개 / 실패 ${errCount}개 (개별 항목 상태를 확인하세요)`, 'error');
+        }
+
+        if (doUpload && okCount > 0 && state.accessToken) {
+          const cur = state.folderStack[state.folderStack.length - 1];
+          if (cur && state.destFolder && cur.id === state.destFolder.id) {
+            loadDriveFolder(cur.id, state.searchQuery);
+          }
+        }
+      }
+
+      el.btnConvertAll.addEventListener('click', () => runBatch({ doConvert: true, doUpload: false }));
+      el.btnUploadConverted.addEventListener('click', () => runBatch({ doConvert: false, doUpload: true }));
+      el.btnRunPipeline.addEventListener('click', () => runBatch({ doConvert: true, doUpload: true }));
+
+      el.btnClearQueue.addEventListener('click', () => {
+        state.jobs.forEach((j) => {
+          if (j.origUrl) URL.revokeObjectURL(j.origUrl);
+          if (j.outUrl) URL.revokeObjectURL(j.outUrl);
+        });
+        state.jobs = [];
+        renderQueue();
+      });
+
+      function loadJSZip() {
+        if (window.JSZip) return Promise.resolve(window.JSZip);
+        return new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+          s.onload = () => resolve(window.JSZip);
+          s.onerror = () => reject(new Error('JSZip CDN 로드 실패'));
+          document.head.appendChild(s);
+        });
+      }
+
+      el.btnDownloadZip.addEventListener('click', async () => {
+        const ready = state.jobs.filter(j => j.outBlob);
+        if (!ready.length) return;
+        if (ready.length === 1) {
+          triggerDownload(ready[0].outBlob, ready[0].outName);
+          return;
+        }
+        el.btnDownloadZip.disabled = true;
+        el.btnDownloadZip.textContent = 'ZIP 생성 중...';
+        try {
+          const JSZip = await loadJSZip();
+          const zip = new JSZip();
+          const usedNames = new Set();
+          ready.forEach((j) => {
+            let name = j.outName;
+            let idx = 1;
+            while (usedNames.has(name)) {
+              name = j.outName.replace(/(\.[^/.]+)$/, `_${idx++}$1`);
+            }
+            usedNames.add(name);
+            zip.file(name, j.outBlob);
+          });
+          const blob = await zip.generateAsync({ type: 'blob' });
+          triggerDownload(blob, `converted_images_${Date.now()}.zip`);
+          toast(`${ready.length}개 파일을 ZIP으로 저장했습니다.`, 'success');
+        } catch {
+          toast('ZIP 생성 불가 환경이어서 개별 파일로 순차 다운로드합니다.');
+          for (const j of ready) {
+            triggerDownload(j.outBlob, j.outName);
+            await new Promise(r => setTimeout(r, 350));
+          }
+        } finally {
+          el.btnDownloadZip.textContent = '전체 ZIP 다운로드';
+          updateQueueButtons();
+        }
+      });
+
+      // Compare Modal
+      function applyCompareTransform() {
+        el.compareCanvasWrap.style.transform =
+          `translate(${state.comparePanX}px, ${state.comparePanY}px) scale(${state.compareZoom})`;
+        el.compareOrigImg.style.clipPath = `inset(0 ${100 - state.compareSplit}% 0 0)`;
+        el.compareOutImg.style.clipPath = `inset(0 0 0 ${state.compareSplit}%)`;
+        el.compareDivider.style.left = `${state.compareSplit}%`;
+        el.compareSlider.value = String(state.compareSplit);
+        el.comparePercent.textContent = `${state.compareSplit}%`;
+      }
+
+      function openCompareModal(job) {
+        state.compareZoom = 1;
+        state.comparePanX = 0;
+        state.comparePanY = 0;
+        state.compareSplit = 50;
+        el.compareTitle.textContent = job.outName || job.name;
+        el.compareMeta.textContent =
+          `원본 ${job.origWidth}×${job.origHeight} (${formatBytes(job.origSize)})  →  결과 ${job.outWidth}×${job.outHeight} (${formatBytes(job.outBlob.size)})`;
+        el.compareOrigImg.src = job.origUrl;
+        el.compareOutImg.src = job.outUrl;
+        document.querySelectorAll('.zoom-btn').forEach(b => b.classList.toggle('active', b.dataset.zoom === '1'));
+        applyCompareTransform();
+        el.compareModal.classList.add('open');
+      }
+
+      el.btnCloseCompare.addEventListener('click', () => el.compareModal.classList.remove('open'));
+      el.compareModal.addEventListener('click', (e) => {
+        if (e.target === el.compareModal) el.compareModal.classList.remove('open');
+      });
+      el.compareSlider.addEventListener('input', (e) => {
+        state.compareSplit = Number(e.target.value);
+        applyCompareTransform();
+      });
+
+      document.querySelectorAll('.zoom-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.compareZoom = Number(btn.dataset.zoom);
+          if (state.compareZoom === 1) { state.comparePanX = 0; state.comparePanY = 0; }
+          document.querySelectorAll('.zoom-btn').forEach(b => b.classList.toggle('active', b === btn));
+          applyCompareTransform();
+        });
+      });
+
+      let draggingPan = false;
+      let startX = 0, startY = 0;
+      el.compareStage.addEventListener('pointerdown', (e) => {
+        draggingPan = true;
+        startX = e.clientX - state.comparePanX;
+        startY = e.clientY - state.comparePanY;
+        el.compareStage.setPointerCapture(e.pointerId);
+      });
+      el.compareStage.addEventListener('pointermove', (e) => {
+        if (!draggingPan) return;
+        if (state.compareZoom > 1) {
+          state.comparePanX = e.clientX - startX;
+          state.comparePanY = e.clientY - startY;
+          applyCompareTransform();
+        } else {
+          const rect = el.compareStage.getBoundingClientRect();
+          const pct = Math.max(0, Math.min(100, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
+          state.compareSplit = pct;
+          applyCompareTransform();
+        }
+      });
+      el.compareStage.addEventListener('pointerup', () => { draggingPan = false; });
+
+      initEnvironment();
+      syncSettingsUI();
+      updateAuthUI();
+      renderQueue();
+    })();
+  </script>
+</body>
+</html>
