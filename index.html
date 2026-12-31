@@ -962,10 +962,14 @@
             </div>
             <input id="solidFeatherRange" type="range" min="0" max="100" value="25" />
           </div>
-          <label class="checkbox-row">
-            <input id="solidFloodFill" type="checkbox" checked />
-            <span>바깥쪽 연결 배경만 제거 (피사체 내부 흰색 보호)</span>
-          </label>
+          <div class="field" style="margin-top:8px;">
+            <label class="field-label" for="solidScopeSelect"><span>배경 제거 범위 (안쪽 구멍 처리)</span></label>
+            <select id="solidScopeSelect">
+              <option value="all_holes">바깥 배경 + 안쪽 빈 공간(손잡이·고리) 함께 제거 (추천)</option>
+              <option value="global">이미지 전체 동일 색상 모두 제거 (작은 구멍 포함)</option>
+              <option value="outer_only">바깥쪽 연결 배경만 제거 (피사체 내부 흰색 보호)</option>
+            </select>
+          </div>
         </div>
 
         <!-- Common Cutout Quality Refinement (Hole Fill + Dust Removal + Defringe) -->
@@ -978,10 +982,10 @@
             <span>피사체 내부 구멍·반투명 점 자동 메우기 (강력 추천)</span>
           </label>
           <div id="holeStrengthField" class="field" style="margin-top:8px;">
-            <label class="field-label" for="maskHoleMode"><span>구멍 메우기 강도</span></label>
+            <label class="field-label" for="maskHoleMode"><span>구멍 메우기 방식</span></label>
             <select id="maskHoleMode">
-              <option value="normal">표준 (작은 구멍·점 완벽 복원, 손잡이·고리 구멍 유지)</option>
-              <option value="all">강력 (피사체 안쪽의 모든 닫힌 구멍 전부 채우기)</option>
+              <option value="smart">스마트 (피사체 구멍만 메우고 손잡이·배경 구멍은 유지 · 추천)</option>
+              <option value="all">강력 (손잡이 구멍 포함 안쪽 닫힌 공간 전부 채우기)</option>
             </select>
           </div>
           <label class="checkbox-row">
@@ -1366,10 +1370,10 @@
         solidCustomColor: '#ffffff',
         solidTolerance: 22,
         solidFeather: 25,
-        solidFloodFill: true,
+        solidScope: 'all_holes', // all_holes | global | outer_only
         // Mask refinement (Hole Fill + Dust Removal + Defringe)
         maskFillHoles: true,
-        maskHoleMode: 'normal', // normal | all
+        maskHoleMode: 'smart', // smart | all
         maskRemoveDust: true,
         maskKeepMainOnly: false,
         maskDefringe: true,
@@ -1452,7 +1456,7 @@
         solidTolVal: $('solidTolVal'),
         solidFeatherRange: $('solidFeatherRange'),
         solidFeatherVal: $('solidFeatherVal'),
-        solidFloodFill: $('solidFloodFill'),
+        solidScopeSelect: $('solidScopeSelect'),
         bgRefineBox: $('bgRefineBox'),
         maskFillHoles: $('maskFillHoles'),
         holeStrengthField: $('holeStrengthField'),
@@ -1580,7 +1584,7 @@
           scc: state.solidCustomColor,
           st: state.solidTolerance,
           sf: state.solidFeather,
-          sff: state.solidFloodFill,
+          ssc: state.solidScope,
           mfh: state.maskFillHoles,
           mhm: state.maskHoleMode,
           mrd: state.maskRemoveDust,
@@ -2167,7 +2171,7 @@
         el.solidTolVal.textContent = `${state.solidTolerance}%`;
         el.solidFeatherRange.value = String(state.solidFeather);
         el.solidFeatherVal.textContent = `${state.solidFeather}%`;
-        el.solidFloodFill.checked = state.solidFloodFill;
+        el.solidScopeSelect.value = state.solidScope;
 
         el.bgRefineBox.classList.toggle('hidden', state.bgRemoveMode === 'none');
         el.maskFillHoles.checked = state.maskFillHoles;
@@ -2252,7 +2256,7 @@
       el.solidCustomPicker.addEventListener('input', (e) => { state.solidCustomColor = e.target.value; onSettingsChanged(); });
       el.solidTolRange.addEventListener('input', (e) => { state.solidTolerance = Number(e.target.value); onSettingsChanged(); });
       el.solidFeatherRange.addEventListener('input', (e) => { state.solidFeather = Number(e.target.value); onSettingsChanged(); });
-      el.solidFloodFill.addEventListener('change', (e) => { state.solidFloodFill = e.target.checked; onSettingsChanged(); });
+      el.solidScopeSelect.addEventListener('change', (e) => { state.solidScope = e.target.value; onSettingsChanged(); });
 
       el.maskFillHoles.addEventListener('change', (e) => { state.maskFillHoles = e.target.checked; onSettingsChanged(); });
       el.maskHoleMode.addEventListener('change', (e) => { state.maskHoleMode = e.target.value; onSettingsChanged(); });
@@ -2461,19 +2465,55 @@
       }
 
       // ================================================================
-      // 2) Mask Quality Cleanup (Hole Filling + Dust Removal + Edge Defringe) & Trim Engine
+      // 2) Mask Quality Cleanup (Color-Aware Hole Filling + Dust Removal + Edge Defringe) & Trim Engine
       // ================================================================
-      function refineAlphaMask(alpha, w, h) {
+      function estimateOuterBgStats(alpha, rgba, w, h) {
+        let sr = 0, sg = 0, sb = 0, cnt = 0;
+        const step = Math.max(1, Math.floor(Math.min(w, h) / 64));
+        const pts = [];
+        for (let y = 0; y < h; y += step) {
+          for (let x = 0; x < w; x += step) {
+            const idx = y * w + x;
+            if (alpha[idx] < 16) {
+              const p = idx * 4;
+              sr += rgba[p]; sg += rgba[p + 1]; sb += rgba[p + 2];
+              pts.push(p);
+              cnt++;
+            }
+          }
+        }
+        if (cnt < 8) return null;
+        const mr = sr / cnt, mg = sg / cnt, mb = sb / cnt;
+        let devSum = 0;
+        for (let k = 0; k < pts.length; k++) {
+          const p = pts[k];
+          const dr = rgba[p] - mr, dg = rgba[p + 1] - mg, db = rgba[p + 2] - mb;
+          devSum += Math.sqrt(dr * dr + dg * dg + db * db);
+        }
+        return { rgb: [mr, mg, mb], spread: devSum / cnt };
+      }
+
+      function refineAlphaMask(alpha, origRgba, w, h, knownBgRgb = null) {
         const N = w * h;
         const queue = new Int32Array(N);
 
-        // Step A: Fill Interior Holes & Semi-Transparent Pinholes inside the subject
+        // Estimate outer background color & uniformity to preserve real enclosed background holes (e.g., trophy/mug handles)
+        let bgStats = null;
+        if (origRgba) {
+          const est = estimateOuterBgStats(alpha, origRgba, w, h);
+          if (knownBgRgb) {
+            bgStats = { rgb: knownBgRgb, spread: est ? Math.min(est.spread, 22) : 12 };
+          } else {
+            bgStats = est;
+          }
+        }
+
+        // Step A: Color-Aware Interior Hole Filling (closes noise pinholes on subject WITHOUT filling real background holes like handles)
         if (state.maskFillHoles) {
-          // Pass 1: Close small partial pinholes enclosed by high-opacity subject (alpha >= 205)
-          // Pass 2: Close full holes (alpha < 128) up to threshold (normal: 4% of image, all: 60%)
+          const fillAllMode = state.maskHoleMode === 'all';
           const passes = [
-            { thresh: 205, maxRatio: 0.018 },
-            { thresh: 128, maxRatio: state.maskHoleMode === 'all' ? 0.65 : 0.045 }
+            { thresh: 205, maxRatio: fillAllMode ? 0.65 : 0.025 },
+            { thresh: 128, maxRatio: fillAllMode ? 0.65 : 0.06 }
           ];
 
           for (let pi = 0; pi < passes.length; pi++) {
@@ -2481,7 +2521,6 @@
             const visited = new Uint8Array(N);
             let head = 0, tail = 0;
 
-            // Flood-fill true exterior background starting from all 4 borders
             const seed = (idx) => {
               if (!visited[idx] && alpha[idx] < thresh) {
                 visited[idx] = 1;
@@ -2501,8 +2540,8 @@
               if (y < h - 1 && !visited[idx + w] && alpha[idx + w] < thresh) { visited[idx + w] = 1; queue[tail++] = idx + w; }
             }
 
-            // Measure each enclosed hole component and fill if <= maxHolePx
             const maxHolePx = Math.max(64, Math.floor(N * maxRatio));
+            const complexMaxHolePx = Math.max(48, Math.floor(N * 0.0035)); // For complex non-uniform photo BGs
             const holeVis = new Uint8Array(N);
             const compBuf = new Int32Array(Math.min(N, maxHolePx + 4));
 
@@ -2513,6 +2552,8 @@
               queue[ct++] = i;
               let compLen = 0;
               let tooBig = false;
+              let sumR = 0, sumG = 0, sumB = 0;
+              let deepTransparentCnt = 0;
 
               while (ch < ct) {
                 const idx = queue[ch++];
@@ -2521,7 +2562,15 @@
                 } else {
                   tooBig = true;
                 }
+                if (origRgba) {
+                  const p = idx * 4;
+                  sumR += origRgba[p];
+                  sumG += origRgba[p + 1];
+                  sumB += origRgba[p + 2];
+                }
+                if (alpha[idx] < 24) deepTransparentCnt++;
                 compLen++;
+
                 const y = (idx / w) | 0;
                 const x = idx - y * w;
                 if (x > 0 && alpha[idx - 1] < thresh && !visited[idx - 1] && !holeVis[idx - 1]) { holeVis[idx - 1] = 1; queue[ct++] = idx - 1; }
@@ -2530,7 +2579,37 @@
                 if (y < h - 1 && alpha[idx + w] < thresh && !visited[idx + w] && !holeVis[idx + w]) { holeVis[idx + w] = 1; queue[ct++] = idx + w; }
               }
 
-              if (!tooBig) {
+              if (tooBig) continue;
+
+              let shouldFill = true;
+              if (!fillAllMode && compLen >= 16) {
+                // Check if this enclosed region is actually a real background cutout (e.g., trophy/mug handle loop)
+                if (bgStats && origRgba) {
+                  const mr = sumR / compLen;
+                  const mg = sumG / compLen;
+                  const mb = sumB / compLen;
+                  const dr = mr - bgStats.rgb[0];
+                  const dg = mg - bgStats.rgb[1];
+                  const db = mb - bgStats.rgb[2];
+                  const distToBg = Math.sqrt(dr * dr + dg * dg + db * db);
+                  const bgUniform = bgStats.spread < 42;
+                  const bgMatchTol = Math.max(58, bgStats.spread * 2.4);
+
+                  if (bgUniform) {
+                    // Uniform/studio BG: if hole pixels match the outer background color, KEEP IT TRANSPARENT!
+                    if (distToBg <= bgMatchTol && (deepTransparentCnt / compLen) >= 0.35) {
+                      shouldFill = false;
+                    }
+                  } else {
+                    // Complex photo BG: preserve medium/large fully transparent gaps (handles, arms, legs)
+                    if (compLen > complexMaxHolePx && (deepTransparentCnt / compLen) >= 0.55) {
+                      shouldFill = false;
+                    }
+                  }
+                }
+              }
+
+              if (shouldFill) {
                 for (let k = 0; k < compLen; k++) {
                   alpha[compBuf[k]] = 255;
                 }
@@ -2543,7 +2622,7 @@
         if (state.maskRemoveDust || state.maskKeepMainOnly) {
           const fgThresh = 24;
           const compId = new Int32Array(N);
-          const compSizes = [0]; // 1-indexed
+          const compSizes = [0];
           const compMaxAlpha = [0];
           const compTouchesEdge = [0];
           let curId = 0;
@@ -2582,8 +2661,6 @@
               if (compSizes[cid] > maxSz) maxSz = compSizes[cid];
             }
             const keepLut = new Uint8Array(curId + 1);
-            // Keep components >= 6% of largest object (or only the single largest if keepMainOnly)
-            // Also discard faint haze clouds (maxAlpha < 190) or small edge-clinging artifacts (< 10% of maxSz)
             for (let cid = 1; cid <= curId; cid++) {
               const sz = compSizes[cid];
               if (sz === maxSz) {
@@ -2807,12 +2884,24 @@
           return Math.sqrt(dr * dr + dg * dg + db * db);
         };
 
-        const alphaBuf = new Uint8Array(w * h);
-        for (let i = 0; i < w * h; i++) alphaBuf[i] = data[i * 4 + 3];
+        const N = w * h;
+        const alphaBuf = new Uint8Array(N);
+        for (let i = 0; i < N; i++) alphaBuf[i] = data[i * 4 + 3];
 
-        if (state.solidFloodFill) {
-          const visited = new Uint8Array(w * h);
-          const queue = new Int32Array(w * h);
+        if (state.solidScope === 'global') {
+          for (let i = 0; i < N; i++) {
+            const d = colorDist(i * 4);
+            if (d <= tolDist) {
+              alphaBuf[i] = 0;
+            } else if (d < softMaxDist) {
+              const alphaRatio = (d - tolDist) / (softMaxDist - tolDist);
+              alphaBuf[i] = Math.round(alphaBuf[i] * alphaRatio);
+            }
+          }
+        } else {
+          // Stage 1: Outer-connected flood-fill from image borders
+          const visited = new Uint8Array(N);
+          const queue = new Int32Array(N);
           let head = 0, tail = 0;
 
           const trySeed = (x, y) => {
@@ -2860,20 +2949,74 @@
               }
             }
           }
-        } else {
-          for (let i = 0; i < w * h; i++) {
-            const d = colorDist(i * 4);
-            if (d <= tolDist) {
-              alphaBuf[i] = 0;
-            } else if (d < softMaxDist) {
-              const alphaRatio = (d - tolDist) / (softMaxDist - tolDist);
-              alphaBuf[i] = Math.round(alphaBuf[i] * alphaRatio);
+
+          // Stage 2 (all_holes default): Punch out enclosed interior background loops (e.g., trophy/mug handles, rings)
+          if (state.solidScope === 'all_holes') {
+            const innerTol = tolDist * 0.88;
+            const innerSoft = innerTol + featherDist;
+            const innerVis = new Uint8Array(N);
+            const compBuf = new Int32Array(N);
+
+            for (let i = 0; i < N; i++) {
+              if (visited[i] || innerVis[i]) continue;
+              if (colorDist(i * 4) > innerTol) continue;
+
+              // Measure enclosed background-colored component
+              let ch = 0, ct = 0;
+              innerVis[i] = 1;
+              queue[ct++] = i;
+              let compLen = 0;
+
+              while (ch < ct) {
+                const idx = queue[ch++];
+                compBuf[compLen++] = idx;
+                const y = (idx / w) | 0;
+                const x = idx - y * w;
+                if (x > 0 && !visited[idx - 1] && !innerVis[idx - 1] && colorDist((idx - 1) * 4) <= innerTol) { innerVis[idx - 1] = 1; queue[ct++] = idx - 1; }
+                if (x < w - 1 && !visited[idx + 1] && !innerVis[idx + 1] && colorDist((idx + 1) * 4) <= innerTol) { innerVis[idx + 1] = 1; queue[ct++] = idx + 1; }
+                if (y > 0 && !visited[idx - w] && !innerVis[idx - w] && colorDist((idx - w) * 4) <= innerTol) { innerVis[idx - w] = 1; queue[ct++] = idx - w; }
+                if (y < h - 1 && !visited[idx + w] && !innerVis[idx + w] && colorDist((idx + w) * 4) <= innerTol) { innerVis[idx + w] = 1; queue[ct++] = idx + w; }
+              }
+
+              // Skip tiny 1-15px glossy specular dots; remove real enclosed background gaps with smooth edge feathering
+              if (compLen >= 16) {
+                let fh = 0, ft = 0;
+                for (let k = 0; k < compLen; k++) {
+                  const idx = compBuf[k];
+                  alphaBuf[idx] = 0;
+                  visited[idx] = 1;
+                  queue[ft++] = idx;
+                }
+                while (fh < ft) {
+                  const idx = queue[fh++];
+                  const y = (idx / w) | 0;
+                  const x = idx - y * w;
+                  const checkFeather = (nIdx) => {
+                    if (visited[nIdx]) return;
+                    const d = colorDist(nIdx * 4);
+                    if (d <= innerSoft) {
+                      visited[nIdx] = 1;
+                      if (d <= innerTol) {
+                        alphaBuf[nIdx] = 0;
+                        queue[ft++] = nIdx;
+                      } else {
+                        const ratio = (d - innerTol) / (innerSoft - innerTol);
+                        alphaBuf[nIdx] = Math.round(alphaBuf[nIdx] * ratio);
+                      }
+                    }
+                  };
+                  if (x > 0) checkFeather(idx - 1);
+                  if (x < w - 1) checkFeather(idx + 1);
+                  if (y > 0) checkFeather(idx - w);
+                  if (y < h - 1) checkFeather(idx + w);
+                }
+              }
             }
           }
         }
 
-        // Apply Hole Fill & Dust Removal
-        refineAlphaMask(alphaBuf, w, h);
+        // Apply Color-Aware Hole Fill (preserves enclosed background holes!) & Dust Removal
+        refineAlphaMask(alphaBuf, data, w, h, [tr, tg, tb]);
 
         for (let i = 0; i < w * h; i++) {
           data[i * 4 + 3] = alphaBuf[i];
@@ -3010,8 +3153,18 @@
           alphaSmall[i] = Math.round(v * 255);
         }
 
-        // Run fast 1024px connected-component hole filling & background speckle removal!
-        refineAlphaMask(alphaSmall, mw, mh);
+        // Sample original RGB at mask resolution so hole-filling preserves real background gaps (trophy/mug handles)
+        const refCanvas = document.createElement('canvas');
+        refCanvas.width = mw;
+        refCanvas.height = mh;
+        const refCtx = refCanvas.getContext('2d');
+        refCtx.imageSmoothingEnabled = true;
+        refCtx.drawImage(canvas, 0, 0, mw, mh);
+        const refRgba = refCtx.getImageData(0, 0, mw, mh).data;
+        refCanvas.width = 0; refCanvas.height = 0;
+
+        // Run color-aware connected-component hole filling & background speckle removal!
+        refineAlphaMask(alphaSmall, refRgba, mw, mh, null);
 
         onProgress?.('마스크 정밀 합성 및 색번짐 보정 중...', 86);
 
