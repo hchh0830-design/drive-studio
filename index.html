@@ -760,7 +760,7 @@
       <div class="brand-icon">G</div>
       <div>
         <div class="brand-title">Google Drive 이미지 변환 · 업스케일 · 누끼 스튜디오</div>
-        <div class="brand-sub">브라우저 로컬 무제한 · 워터마크 제거 · AI/단색 누끼 · 초고해상도 4x</div>
+        <div class="brand-sub">브라우저 로컬 무제한 · 워터마크 제거 · 고품질 누끼(구멍 보완) · Trim · 4x 업스케일</div>
       </div>
     </div>
     <div class="status-strip">
@@ -842,7 +842,7 @@
       <!-- 2. Watermark Removal & Background Removal -->
       <section class="card">
         <div class="card-header">
-          <div class="card-title"><span class="step-num">2</span> 워터마크 제거 &amp; 누끼 (선택)</div>
+          <div class="card-title"><span class="step-num">2</span> 워터마크 제거 · 누끼 · Trim (선택)</div>
           <button id="btnResetEdit" class="btn btn-xs" type="button">모두 끄기</button>
         </div>
 
@@ -911,20 +911,24 @@
           <div class="field">
             <label class="field-label" for="aiModelSelect"><span>AI 누끼 모델 선택</span></label>
             <select id="aiModelSelect">
-              <option value="rmbg14">RMBG-1.4 고정밀 (추천 · 약 44MB, 사물/인물)</option>
-              <option value="modnet">MODNet 초경량 고속 (약 7MB, 인물/빠른 처리)</option>
+              <option value="rmbg14_fp32">RMBG-1.4 정밀 원본 FP32 (최고 화질 · 노이즈/구멍 없음 · 약 176MB)</option>
+              <option value="modnet_fp32">MODNet 고속 정밀 FP32 (가볍고 깔끔 · 약 25MB)</option>
+              <option value="rmbg14_q8">RMBG-1.4 경량 (약 44MB · 자동 구멍/노이즈 보정)</option>
             </select>
           </div>
           <div class="field">
             <div class="field-label">
               <span>경계선 깔끔하게 다듬기</span>
-              <span id="aiEdgeVal" class="field-value">20%</span>
+              <span id="aiEdgeVal" class="field-value">25%</span>
             </div>
-            <input id="aiEdgeRange" type="range" min="0" max="80" value="20" />
+            <input id="aiEdgeRange" type="range" min="0" max="80" value="25" />
           </div>
           <div class="ai-status-box">
-            <span id="aiModelStatusText">모델 대기 중 (최초 실행 시 1회 자동 다운로드)</span>
+            <span id="aiModelStatusText">모델 대기 중 (최초 실행 시 1회 자동 다운로드 후 브라우저 캐시)</span>
           </div>
+          <p class="muted" style="margin-top:6px;">
+            * 순백색·단색 배경 아이콘/제품컷은 <strong>단색 배경 제거</strong>가 0.1초 만에 더 깔끔하게 따집니다.
+          </p>
         </div>
 
         <!-- Solid Color Cutout Options -->
@@ -964,8 +968,78 @@
           </label>
         </div>
 
+        <!-- Common Cutout Quality Refinement (Hole Fill + Dust Removal + Defringe) -->
+        <div id="bgRefineBox" class="sub-box hidden">
+          <div class="field-label" style="margin-bottom:4px;">
+            <span>누끼 품질 보완 (구멍·얼룩·테두리 제거)</span>
+          </div>
+          <label class="checkbox-row">
+            <input id="maskFillHoles" type="checkbox" checked />
+            <span>피사체 내부 구멍·반투명 점 자동 메우기 (강력 추천)</span>
+          </label>
+          <div id="holeStrengthField" class="field" style="margin-top:8px;">
+            <label class="field-label" for="maskHoleMode"><span>구멍 메우기 강도</span></label>
+            <select id="maskHoleMode">
+              <option value="normal">표준 (작은 구멍·점 완벽 복원, 손잡이·고리 구멍 유지)</option>
+              <option value="all">강력 (피사체 안쪽의 모든 닫힌 구멍 전부 채우기)</option>
+            </select>
+          </div>
+          <label class="checkbox-row">
+            <input id="maskRemoveDust" type="checkbox" checked />
+            <span>배경 잔여 얼룩·테두리 노이즈 자동 제거</span>
+          </label>
+          <label class="checkbox-row">
+            <input id="maskKeepMainOnly" type="checkbox" />
+            <span>가장 큰 메인 피사체 1덩어리만 남기기 (단일 아이콘용)</span>
+          </label>
+          <label class="checkbox-row">
+            <input id="maskDefringe" type="checkbox" checked />
+            <span>외곽 흰 테두리 색번짐 제거 (Defringe)</span>
+          </label>
+        </div>
+
         <div id="bgJpgNotice" class="alert alert-warn hidden" style="margin-top:10px; margin-bottom:0;">
-          현재 출력 포맷이 <strong>JPG</strong>입니다. 투명 배경을 유지하려면 아래에서 <strong>PNG</strong> 또는 <strong>WebP</strong>를 선택하세요. (JPG 유지 시 지정한 배경색으로 채워집니다)
+          현재 출력 포맷이 <strong>JPG</strong>입니다. 투명 배경을 유지하려면 아래에서 <strong>PNG</strong> 또는 <strong>WebP</strong>를 선택하세요. (JPG는 투명 영역이 단색으로 채워집니다)
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Trim (Auto-Crop Empty Margins) -->
+        <label id="trimToggleBox" class="switch-row" for="trimEnabled">
+          <div>
+            <div class="switch-title">Trim (여백 자동 자르기)</div>
+            <div class="switch-desc">투명·단색 여백을 피사체에 딱 맞게 자동 크롭</div>
+          </div>
+          <span class="switch">
+            <input id="trimEnabled" type="checkbox" />
+            <span class="switch-slider"></span>
+          </span>
+        </label>
+
+        <div id="trimOptionsBox" class="sub-box hidden">
+          <div class="field">
+            <label class="field-label" for="trimModeSelect"><span>여백 감지 기준</span></label>
+            <select id="trimModeSelect">
+              <option value="alpha">투명 여백만 자르기 (누끼 · PNG 추천)</option>
+              <option value="auto">투명 + 단색 여백 자동 자르기 (흰/검정 배경 포함)</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-label">
+              <span>최종 바깥 여백 (Padding)</span>
+              <span id="trimPadVal" class="field-value">0%</span>
+            </div>
+            <input id="trimPadRange" type="range" min="0" max="20" value="0" />
+            <div class="grid-3" style="margin-top:6px;">
+              <button type="button" class="btn btn-xs trim-pad-preset" data-pad="0">0% 딱 맞게</button>
+              <button type="button" class="btn btn-xs trim-pad-preset" data-pad="4">4% 여유</button>
+              <button type="button" class="btn btn-xs trim-pad-preset" data-pad="10">10% 넉넉</button>
+            </div>
+          </div>
+          <label class="checkbox-row">
+            <input id="trimSquare" type="checkbox" />
+            <span>정사각형(1:1) 비율로 중앙 정렬 유지 (아이콘·썸네일 추천)</span>
+          </label>
         </div>
       </section>
 
@@ -1079,7 +1153,7 @@
           <input id="suffixInput" type="text" value="" placeholder="예: _edited 또는 비워두기" />
           <label class="checkbox-row">
             <input id="autoScaleSuffix" type="checkbox" checked />
-            <span>파일명에 적용 옵션 자동 표시 (예: <code>_clean</code>, <code>_nobg</code>, <code>_4x</code>)</span>
+            <span>파일명에 적용 옵션 자동 표시 (예: <code>_clean</code>, <code>_nobg</code>, <code>_trim</code>, <code>_4x</code>)</span>
           </label>
         </div>
       </section>
@@ -1286,13 +1360,24 @@
         wmSizePct: 100,
         wmMarginPct: 100,
         bgRemoveMode: 'none', // none | ai | solid
-        aiModelKey: 'rmbg14', // rmbg14 | modnet
-        aiEdgeRefine: 20,
+        aiModelKey: 'rmbg14_fp32', // rmbg14_fp32 | modnet_fp32 | rmbg14_q8
+        aiEdgeRefine: 25,
         solidColorMode: 'auto', // auto | white | black | custom
         solidCustomColor: '#ffffff',
         solidTolerance: 22,
         solidFeather: 25,
         solidFloodFill: true,
+        // Mask refinement (Hole Fill + Dust Removal + Defringe)
+        maskFillHoles: true,
+        maskHoleMode: 'normal', // normal | all
+        maskRemoveDust: true,
+        maskKeepMainOnly: false,
+        maskDefringe: true,
+        // Trim settings
+        trimEnabled: false,
+        trimMode: 'alpha', // alpha | auto
+        trimPaddingPct: 0,
+        trimSquare: false,
         // Format & Upscale settings
         format: 'image/jpeg',
         quality: 92,
@@ -1368,7 +1453,21 @@
         solidFeatherRange: $('solidFeatherRange'),
         solidFeatherVal: $('solidFeatherVal'),
         solidFloodFill: $('solidFloodFill'),
+        bgRefineBox: $('bgRefineBox'),
+        maskFillHoles: $('maskFillHoles'),
+        holeStrengthField: $('holeStrengthField'),
+        maskHoleMode: $('maskHoleMode'),
+        maskRemoveDust: $('maskRemoveDust'),
+        maskKeepMainOnly: $('maskKeepMainOnly'),
+        maskDefringe: $('maskDefringe'),
         bgJpgNotice: $('bgJpgNotice'),
+        trimToggleBox: $('trimToggleBox'),
+        trimEnabled: $('trimEnabled'),
+        trimOptionsBox: $('trimOptionsBox'),
+        trimModeSelect: $('trimModeSelect'),
+        trimPadRange: $('trimPadRange'),
+        trimPadVal: $('trimPadVal'),
+        trimSquare: $('trimSquare'),
         btnResetSettings: $('btnResetSettings'),
         formatGroup: $('formatGroup'),
         qualityField: $('qualityField'),
@@ -1482,6 +1581,15 @@
           st: state.solidTolerance,
           sf: state.solidFeather,
           sff: state.solidFloodFill,
+          mfh: state.maskFillHoles,
+          mhm: state.maskHoleMode,
+          mrd: state.maskRemoveDust,
+          mkm: state.maskKeepMainOnly,
+          mdf: state.maskDefringe,
+          trm: state.trimEnabled,
+          trmd: state.trimMode,
+          trp: state.trimPaddingPct,
+          trsq: state.trimSquare,
           f: state.format,
           q: state.quality,
           bg: state.bgColor,
@@ -1530,6 +1638,7 @@
         if (state.autoScaleSuffix) {
           if (state.wmEnabled) autoSfx += '_clean';
           if (state.bgRemoveMode !== 'none') autoSfx += '_nobg';
+          if (state.trimEnabled) autoSfx += '_trim';
           if (state.scale > 1) autoSfx += `_${state.scale}x`;
         }
         const userSfx = (state.suffix || '').trim();
@@ -2036,13 +2145,18 @@
         el.bgAiBox.classList.toggle('hidden', state.bgRemoveMode !== 'ai');
         el.bgSolidBox.classList.toggle('hidden', state.bgRemoveMode !== 'solid');
 
+        const modelNames = {
+          rmbg14_fp32: 'RMBG-1.4 FP32',
+          modnet_fp32: 'MODNet FP32',
+          rmbg14_q8: 'RMBG-1.4 경량'
+        };
         el.aiModelSelect.value = state.aiModelKey;
         el.aiEdgeRange.value = String(state.aiEdgeRefine);
         el.aiEdgeVal.textContent = `${state.aiEdgeRefine}%`;
         if (aiCache.models[state.aiModelKey]) {
-          el.aiModelStatusText.textContent = `✓ 모델 로드 완료 (${state.aiModelKey === 'rmbg14' ? 'RMBG-1.4' : 'MODNet'} · 즉시 처리)`;
+          el.aiModelStatusText.textContent = `✓ 모델 로드 완료 (${modelNames[state.aiModelKey] || state.aiModelKey} · 즉시 처리)`;
         } else {
-          el.aiModelStatusText.textContent = '모델 대기 중 (최초 실행 시 1회 자동 다운로드 후 캐시)';
+          el.aiModelStatusText.textContent = '모델 대기 중 (최초 실행 시 1회 자동 다운로드 후 브라우저 캐시)';
         }
 
         el.solidColorMode.value = state.solidColorMode;
@@ -2055,7 +2169,23 @@
         el.solidFeatherVal.textContent = `${state.solidFeather}%`;
         el.solidFloodFill.checked = state.solidFloodFill;
 
+        el.bgRefineBox.classList.toggle('hidden', state.bgRemoveMode === 'none');
+        el.maskFillHoles.checked = state.maskFillHoles;
+        el.holeStrengthField.classList.toggle('hidden', !state.maskFillHoles);
+        el.maskHoleMode.value = state.maskHoleMode;
+        el.maskRemoveDust.checked = state.maskRemoveDust;
+        el.maskKeepMainOnly.checked = state.maskKeepMainOnly;
+        el.maskDefringe.checked = state.maskDefringe;
+
         el.bgJpgNotice.classList.toggle('hidden', !(state.bgRemoveMode !== 'none' && state.format === 'image/jpeg'));
+
+        el.trimEnabled.checked = state.trimEnabled;
+        el.trimToggleBox.classList.toggle('active', state.trimEnabled);
+        el.trimOptionsBox.classList.toggle('hidden', !state.trimEnabled);
+        el.trimModeSelect.value = state.trimMode;
+        el.trimPadRange.value = String(state.trimPaddingPct);
+        el.trimPadVal.textContent = `${state.trimPaddingPct}%`;
+        el.trimSquare.checked = state.trimSquare;
 
         const isLossy = state.format !== 'image/png';
         el.qualityField.classList.toggle('hidden', !isLossy);
@@ -2085,8 +2215,9 @@
 
         const ops = [];
         if (state.wmEnabled) ops.push('<span class="tag tag-purple">제미나이 워터마크 제거</span>');
-        if (state.bgRemoveMode === 'ai') ops.push(`<span class="tag tag-purple">AI 누끼 (${state.aiModelKey === 'rmbg14' ? 'RMBG-1.4' : 'MODNet'})</span>`);
+        if (state.bgRemoveMode === 'ai') ops.push(`<span class="tag tag-purple">AI 누끼 (${modelNames[state.aiModelKey] || 'AI'})</span>`);
         if (state.bgRemoveMode === 'solid') ops.push('<span class="tag tag-purple">단색 배경 제거</span>');
+        if (state.trimEnabled) ops.push(`<span class="tag tag-purple">Trim${state.trimSquare ? ' (1:1)' : ''}${state.trimPaddingPct > 0 ? ' +' + state.trimPaddingPct + '%' : ''}</span>`);
         if (state.scale > 1) ops.push(`<span class="tag tag-work">${state.scale}x 업스케일</span>`);
         if (ops.length > 0) {
           el.activeOpsBar.innerHTML = `<strong>적용 예정 편집:</strong> ${ops.join(' ')} <span class="muted">→ ${getExtForMime(state.format).toUpperCase()} 저장</span>`;
@@ -2123,6 +2254,20 @@
       el.solidFeatherRange.addEventListener('input', (e) => { state.solidFeather = Number(e.target.value); onSettingsChanged(); });
       el.solidFloodFill.addEventListener('change', (e) => { state.solidFloodFill = e.target.checked; onSettingsChanged(); });
 
+      el.maskFillHoles.addEventListener('change', (e) => { state.maskFillHoles = e.target.checked; onSettingsChanged(); });
+      el.maskHoleMode.addEventListener('change', (e) => { state.maskHoleMode = e.target.value; onSettingsChanged(); });
+      el.maskRemoveDust.addEventListener('change', (e) => { state.maskRemoveDust = e.target.checked; onSettingsChanged(); });
+      el.maskKeepMainOnly.addEventListener('change', (e) => { state.maskKeepMainOnly = e.target.checked; onSettingsChanged(); });
+      el.maskDefringe.addEventListener('change', (e) => { state.maskDefringe = e.target.checked; onSettingsChanged(); });
+
+      el.trimEnabled.addEventListener('change', (e) => { state.trimEnabled = e.target.checked; onSettingsChanged(); });
+      el.trimModeSelect.addEventListener('change', (e) => { state.trimMode = e.target.value; onSettingsChanged(); });
+      el.trimPadRange.addEventListener('input', (e) => { state.trimPaddingPct = Number(e.target.value); onSettingsChanged(); });
+      document.querySelectorAll('.trim-pad-preset').forEach((btn) => {
+        btn.addEventListener('click', () => { state.trimPaddingPct = Number(btn.dataset.pad); onSettingsChanged(); });
+      });
+      el.trimSquare.addEventListener('change', (e) => { state.trimSquare = e.target.checked; onSettingsChanged(); });
+
       el.btnResetEdit.addEventListener('click', () => {
         state.wmEnabled = false;
         state.wmPreset = 'star_auto';
@@ -2130,8 +2275,12 @@
         state.wmSizePct = 100;
         state.wmMarginPct = 100;
         state.bgRemoveMode = 'none';
+        state.trimEnabled = false;
+        state.trimMode = 'alpha';
+        state.trimPaddingPct = 0;
+        state.trimSquare = false;
         onSettingsChanged();
-        toast('워터마크 제거 및 누끼 옵션을 모두 껐습니다.');
+        toast('워터마크 제거 · 누끼 · Trim 옵션을 모두 껐습니다.');
       });
 
       el.formatGroup.addEventListener('click', (e) => {
@@ -2312,12 +2461,298 @@
       }
 
       // ================================================================
-      // 2) Solid Color Background Removal (Instant, Local, Flood-Fill + Feather)
+      // 2) Mask Quality Cleanup (Hole Filling + Dust Removal + Edge Defringe) & Trim Engine
+      // ================================================================
+      function refineAlphaMask(alpha, w, h) {
+        const N = w * h;
+        const queue = new Int32Array(N);
+
+        // Step A: Fill Interior Holes & Semi-Transparent Pinholes inside the subject
+        if (state.maskFillHoles) {
+          // Pass 1: Close small partial pinholes enclosed by high-opacity subject (alpha >= 205)
+          // Pass 2: Close full holes (alpha < 128) up to threshold (normal: 4% of image, all: 60%)
+          const passes = [
+            { thresh: 205, maxRatio: 0.018 },
+            { thresh: 128, maxRatio: state.maskHoleMode === 'all' ? 0.65 : 0.045 }
+          ];
+
+          for (let pi = 0; pi < passes.length; pi++) {
+            const { thresh, maxRatio } = passes[pi];
+            const visited = new Uint8Array(N);
+            let head = 0, tail = 0;
+
+            // Flood-fill true exterior background starting from all 4 borders
+            const seed = (idx) => {
+              if (!visited[idx] && alpha[idx] < thresh) {
+                visited[idx] = 1;
+                queue[tail++] = idx;
+              }
+            };
+            for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
+            for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + (w - 1)); }
+
+            while (head < tail) {
+              const idx = queue[head++];
+              const y = (idx / w) | 0;
+              const x = idx - y * w;
+              if (x > 0 && !visited[idx - 1] && alpha[idx - 1] < thresh) { visited[idx - 1] = 1; queue[tail++] = idx - 1; }
+              if (x < w - 1 && !visited[idx + 1] && alpha[idx + 1] < thresh) { visited[idx + 1] = 1; queue[tail++] = idx + 1; }
+              if (y > 0 && !visited[idx - w] && alpha[idx - w] < thresh) { visited[idx - w] = 1; queue[tail++] = idx - w; }
+              if (y < h - 1 && !visited[idx + w] && alpha[idx + w] < thresh) { visited[idx + w] = 1; queue[tail++] = idx + w; }
+            }
+
+            // Measure each enclosed hole component and fill if <= maxHolePx
+            const maxHolePx = Math.max(64, Math.floor(N * maxRatio));
+            const holeVis = new Uint8Array(N);
+            const compBuf = new Int32Array(Math.min(N, maxHolePx + 4));
+
+            for (let i = 0; i < N; i++) {
+              if (alpha[i] >= thresh || visited[i] || holeVis[i]) continue;
+              let ch = 0, ct = 0;
+              holeVis[i] = 1;
+              queue[ct++] = i;
+              let compLen = 0;
+              let tooBig = false;
+
+              while (ch < ct) {
+                const idx = queue[ch++];
+                if (compLen <= maxHolePx) {
+                  compBuf[compLen] = idx;
+                } else {
+                  tooBig = true;
+                }
+                compLen++;
+                const y = (idx / w) | 0;
+                const x = idx - y * w;
+                if (x > 0 && alpha[idx - 1] < thresh && !visited[idx - 1] && !holeVis[idx - 1]) { holeVis[idx - 1] = 1; queue[ct++] = idx - 1; }
+                if (x < w - 1 && alpha[idx + 1] < thresh && !visited[idx + 1] && !holeVis[idx + 1]) { holeVis[idx + 1] = 1; queue[ct++] = idx + 1; }
+                if (y > 0 && alpha[idx - w] < thresh && !visited[idx - w] && !holeVis[idx - w]) { holeVis[idx - w] = 1; queue[ct++] = idx - w; }
+                if (y < h - 1 && alpha[idx + w] < thresh && !visited[idx + w] && !holeVis[idx + w]) { holeVis[idx + w] = 1; queue[ct++] = idx + w; }
+              }
+
+              if (!tooBig) {
+                for (let k = 0; k < compLen; k++) {
+                  alpha[compBuf[k]] = 255;
+                }
+              }
+            }
+          }
+        }
+
+        // Step B: Remove Floating Background Speckles / Cloudy Border Noise via Connected Components
+        if (state.maskRemoveDust || state.maskKeepMainOnly) {
+          const fgThresh = 24;
+          const compId = new Int32Array(N);
+          const compSizes = [0]; // 1-indexed
+          const compMaxAlpha = [0];
+          const compTouchesEdge = [0];
+          let curId = 0;
+
+          for (let i = 0; i < N; i++) {
+            if (alpha[i] < fgThresh || compId[i] !== 0) continue;
+            curId++;
+            compId[i] = curId;
+            let head = 0, tail = 0;
+            queue[tail++] = i;
+            let sz = 0;
+            let maxA = 0;
+            let edgeHit = 0;
+
+            while (head < tail) {
+              const idx = queue[head++];
+              sz++;
+              if (alpha[idx] > maxA) maxA = alpha[idx];
+              const y = (idx / w) | 0;
+              const x = idx - y * w;
+              if (x === 0 || x === w - 1 || y === 0 || y === h - 1) edgeHit = 1;
+
+              if (x > 0 && alpha[idx - 1] >= fgThresh && compId[idx - 1] === 0) { compId[idx - 1] = curId; queue[tail++] = idx - 1; }
+              if (x < w - 1 && alpha[idx + 1] >= fgThresh && compId[idx + 1] === 0) { compId[idx + 1] = curId; queue[tail++] = idx + 1; }
+              if (y > 0 && alpha[idx - w] >= fgThresh && compId[idx - w] === 0) { compId[idx - w] = curId; queue[tail++] = idx - w; }
+              if (y < h - 1 && alpha[idx + w] >= fgThresh && compId[idx + w] === 0) { compId[idx + w] = curId; queue[tail++] = idx + w; }
+            }
+            compSizes.push(sz);
+            compMaxAlpha.push(maxA);
+            compTouchesEdge.push(edgeHit);
+          }
+
+          if (curId > 0) {
+            let maxSz = 0;
+            for (let cid = 1; cid <= curId; cid++) {
+              if (compSizes[cid] > maxSz) maxSz = compSizes[cid];
+            }
+            const keepLut = new Uint8Array(curId + 1);
+            // Keep components >= 6% of largest object (or only the single largest if keepMainOnly)
+            // Also discard faint haze clouds (maxAlpha < 190) or small edge-clinging artifacts (< 10% of maxSz)
+            for (let cid = 1; cid <= curId; cid++) {
+              const sz = compSizes[cid];
+              if (sz === maxSz) {
+                keepLut[cid] = 1;
+              } else if (!state.maskKeepMainOnly) {
+                const ratio = sz / Math.max(1, maxSz);
+                const minRatio = compTouchesEdge[cid] ? 0.12 : 0.055;
+                if (ratio >= minRatio && compMaxAlpha[cid] >= 200) {
+                  keepLut[cid] = 1;
+                }
+              }
+            }
+
+            for (let i = 0; i < N; i++) {
+              const cid = compId[i];
+              if (cid === 0 || keepLut[cid] === 0) {
+                alpha[i] = 0;
+              }
+            }
+          }
+        }
+      }
+
+      // Remove white/colored background color halo on semi-transparent boundary pixels
+      function defringeCanvas(canvas) {
+        if (!state.maskDefringe) return;
+        const w = canvas.width;
+        const h = canvas.height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+
+        // 2 passes: propagate RGB from opaque interior pixels (alpha >= 235) outward into semi-transparent edge pixels
+        const srcCopy = new Uint8ClampedArray(d);
+        for (let pass = 0; pass < 2; pass++) {
+          const readBuf = pass === 0 ? srcCopy : new Uint8ClampedArray(d);
+          for (let y = 1; y < h - 1; y++) {
+            const row = y * w;
+            for (let x = 1; x < w - 1; x++) {
+              const i = (row + x) * 4;
+              const a = readBuf[i + 3];
+              if (a === 0 || a >= 235) continue;
+
+              let sr = 0, sg = 0, sb = 0, sw = 0;
+              for (let dy = -1; dy <= 1; dy++) {
+                const nr = (y + dy) * w;
+                for (let dx = -1; dx <= 1; dx++) {
+                  if (dx === 0 && dy === 0) continue;
+                  const ni = (nr + x + dx) * 4;
+                  const na = readBuf[ni + 3];
+                  if (na >= 225) {
+                    const wt = na;
+                    sr += readBuf[ni] * wt;
+                    sg += readBuf[ni + 1] * wt;
+                    sb += readBuf[ni + 2] * wt;
+                    sw += wt;
+                  }
+                }
+              }
+              if (sw > 0) {
+                // Stronger replacement for lower-alpha outer fringe pixels
+                const blend = Math.min(1, (235 - a) / 140);
+                d[i] = Math.round(readBuf[i] * (1 - blend) + (sr / sw) * blend);
+                d[i + 1] = Math.round(readBuf[i + 1] * (1 - blend) + (sg / sw) * blend);
+                d[i + 2] = Math.round(readBuf[i + 2] * (1 - blend) + (sb / sw) * blend);
+              }
+            }
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
+
+      // Trim (Auto-Crop) transparent or solid-color margins around subject
+      function trimCanvas(canvas) {
+        const w = canvas.width;
+        const h = canvas.height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const d = ctx.getImageData(0, 0, w, h).data;
+
+        // Check whether image actually has transparent pixels
+        let hasAlpha = false;
+        for (let i = 3; i < d.length; i += 4) {
+          if (d[i] < 240) { hasAlpha = true; break; }
+        }
+
+        let minX = w, minY = h, maxX = -1, maxY = -1;
+
+        if (hasAlpha || state.trimMode === 'alpha') {
+          const alphaThresh = 16;
+          for (let y = 0; y < h; y++) {
+            const row = y * w;
+            for (let x = 0; x < w; x++) {
+              if (d[(row + x) * 4 + 3] >= alphaThresh) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+        } else {
+          // Solid-color border trim (samples 4 corners)
+          const corners = [
+            0,
+            (w - 1) * 4,
+            ((h - 1) * w) * 4,
+            ((h - 1) * w + (w - 1)) * 4
+          ];
+          const tr = Math.round((d[corners[0]] + d[corners[1]] + d[corners[2]] + d[corners[3]]) / 4);
+          const tg = Math.round((d[corners[0] + 1] + d[corners[1] + 1] + d[corners[2] + 1] + d[corners[3] + 1]) / 4);
+          const tb = Math.round((d[corners[0] + 2] + d[corners[1] + 2] + d[corners[2] + 2] + d[corners[3] + 2]) / 4);
+          const colorTol = 22;
+          for (let y = 0; y < h; y++) {
+            const row = y * w;
+            for (let x = 0; x < w; x++) {
+              const p = (row + x) * 4;
+              const diff = Math.abs(d[p] - tr) + Math.abs(d[p + 1] - tg) + Math.abs(d[p + 2] - tb);
+              if (diff > colorTol * 3) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+        }
+
+        // If empty or unchanged, return original canvas
+        if (maxX < minX || maxY < minY) return canvas;
+
+        const cropW = maxX - minX + 1;
+        const cropH = maxY - minY + 1;
+        const padPx = Math.round(Math.max(cropW, cropH) * (state.trimPaddingPct / 100));
+
+        let outW = cropW + padPx * 2;
+        let outH = cropH + padPx * 2;
+        let offsetX = padPx;
+        let offsetY = padPx;
+
+        if (state.trimSquare) {
+          const side = Math.max(outW, outH);
+          offsetX += Math.floor((side - outW) / 2);
+          offsetY += Math.floor((side - outH) / 2);
+          outW = side;
+          outH = side;
+        }
+
+        const trimmed = document.createElement('canvas');
+        trimmed.width = Math.max(1, outW);
+        trimmed.height = Math.max(1, outH);
+        const tctx = trimmed.getContext('2d');
+        if (!hasAlpha && state.trimMode === 'auto') {
+          // Fill solid border color when padding/squaring opaque images
+          tctx.fillStyle = `rgb(${d[0]}, ${d[1]}, ${d[2]})`;
+          tctx.fillRect(0, 0, trimmed.width, trimmed.height);
+        }
+        tctx.drawImage(canvas, minX, minY, cropW, cropH, offsetX, offsetY, cropW, cropH);
+        canvas.width = 0;
+        canvas.height = 0;
+        return trimmed;
+      }
+
+      // ================================================================
+      // 2-B) Solid Color Background Removal (Instant, Local, Flood-Fill + Feather + Mask Cleanup)
       // ================================================================
       function removeSolidBackground(canvas) {
         const w = canvas.width;
         const h = canvas.height;
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
         const imgData = ctx.getImageData(0, 0, w, h);
         const data = imgData.data;
 
@@ -2372,6 +2807,9 @@
           return Math.sqrt(dr * dr + dg * dg + db * db);
         };
 
+        const alphaBuf = new Uint8Array(w * h);
+        for (let i = 0; i < w * h; i++) alphaBuf[i] = data[i * 4 + 3];
+
         if (state.solidFloodFill) {
           const visited = new Uint8Array(w * h);
           const queue = new Int32Array(w * h);
@@ -2381,7 +2819,7 @@
             const idx = y * w + x;
             if (visited[idx]) return;
             const p = idx * 4;
-            if (data[p + 3] === 0 || colorDist(p) <= softMaxDist) {
+            if (alphaBuf[idx] === 0 || colorDist(p) <= softMaxDist) {
               visited[idx] = 1;
               queue[tail++] = idx;
             }
@@ -2395,13 +2833,13 @@
             const p = idx * 4;
             const d = colorDist(p);
             if (d <= tolDist) {
-              data[p + 3] = 0;
+              alphaBuf[idx] = 0;
             } else if (d < softMaxDist) {
               const alphaRatio = (d - tolDist) / (softMaxDist - tolDist);
-              data[p + 3] = Math.round(data[p + 3] * alphaRatio);
+              alphaBuf[idx] = Math.round(alphaBuf[idx] * alphaRatio);
             }
 
-            if (d <= tolDist + featherDist * 0.35 || data[p + 3] < 40) {
+            if (d <= tolDist + featherDist * 0.35 || alphaBuf[idx] < 40) {
               const x = idx % w;
               const y = (idx - x) / w;
               if (x > 0 && !visited[idx - 1]) {
@@ -2423,22 +2861,29 @@
             }
           }
         } else {
-          for (let i = 0; i < data.length; i += 4) {
-            const d = colorDist(i);
+          for (let i = 0; i < w * h; i++) {
+            const d = colorDist(i * 4);
             if (d <= tolDist) {
-              data[i + 3] = 0;
+              alphaBuf[i] = 0;
             } else if (d < softMaxDist) {
               const alphaRatio = (d - tolDist) / (softMaxDist - tolDist);
-              data[i + 3] = Math.round(data[i + 3] * alphaRatio);
+              alphaBuf[i] = Math.round(alphaBuf[i] * alphaRatio);
             }
           }
         }
 
+        // Apply Hole Fill & Dust Removal
+        refineAlphaMask(alphaBuf, w, h);
+
+        for (let i = 0; i < w * h; i++) {
+          data[i * 4 + 3] = alphaBuf[i];
+        }
         ctx.putImageData(imgData, 0, 0);
+        defringeCanvas(canvas);
       }
 
       // ================================================================
-      // 3) AI Auto Background Removal (Transformers.js RMBG-1.4 / MODNet)
+      // 3) AI Auto Background Removal (FP32 Clean Models + Mask Hole Fill + Dust Removal + Defringe)
       // ================================================================
       async function loadAiBgModel(modelKey, onProgress) {
         if (aiCache.models[modelKey]) return aiCache.models[modelKey];
@@ -2459,45 +2904,54 @@
         const progress_callback = (info) => {
           if (info && info.status === 'progress' && typeof info.progress === 'number') {
             const pct = Math.round(info.progress);
-            const label = `AI 누끼 모델 다운로드 중... ${pct}% (최초 1회)`;
+            const label = `AI 누끼 모델 다운로드 중... ${pct}% (최초 1회 캐시)`;
             el.aiModelStatusText.textContent = label;
             onProgress?.(label, Math.max(10, Math.min(55, 10 + Math.round(pct * 0.45))));
           }
         };
 
         let model, processor;
-        if (modelKey === 'rmbg14') {
-          onProgress?.('RMBG-1.4 고정밀 모델 준비 중 (약 44MB, 최초 1회)...', 12);
+        const rmbgProcessorCfg = {
+          do_normalize: true,
+          do_pad: false,
+          do_rescale: true,
+          do_resize: true,
+          image_mean: [0.5, 0.5, 0.5],
+          feature_extractor_type: 'ImageFeatureExtractor',
+          image_std: [1, 1, 1],
+          resample: 2,
+          rescale_factor: 0.00392156862745098,
+          size: { width: 1024, height: 1024 }
+        };
+
+        if (modelKey === 'rmbg14_fp32') {
+          onProgress?.('RMBG-1.4 정밀 원본(FP32) 준비 중 (약 176MB, 최초 1회)...', 12);
+          model = await AutoModel.from_pretrained('briaai/RMBG-1.4', {
+            config: { model_type: 'custom' },
+            quantized: false,
+            progress_callback
+          });
+          processor = await AutoProcessor.from_pretrained('briaai/RMBG-1.4', { config: rmbgProcessorCfg });
+        } else if (modelKey === 'rmbg14_q8') {
+          onProgress?.('RMBG-1.4 경량 모델 준비 중 (약 44MB, 최초 1회)...', 12);
           model = await AutoModel.from_pretrained('briaai/RMBG-1.4', {
             config: { model_type: 'custom' },
             quantized: true,
             progress_callback
           });
-          processor = await AutoProcessor.from_pretrained('briaai/RMBG-1.4', {
-            config: {
-              do_normalize: true,
-              do_pad: false,
-              do_rescale: true,
-              do_resize: true,
-              image_mean: [0.5, 0.5, 0.5],
-              feature_extractor_type: 'ImageFeatureExtractor',
-              image_std: [1, 1, 1],
-              resample: 2,
-              rescale_factor: 0.00392156862745098,
-              size: { width: 1024, height: 1024 }
-            }
-          });
+          processor = await AutoProcessor.from_pretrained('briaai/RMBG-1.4', { config: rmbgProcessorCfg });
         } else {
-          onProgress?.('MODNet 초경량 모델 준비 중 (약 7MB, 최초 1회)...', 12);
+          onProgress?.('MODNet 고속 정밀(FP32) 준비 중 (약 25MB, 최초 1회)...', 12);
           model = await AutoModel.from_pretrained('Xenova/modnet', {
-            quantized: true,
+            quantized: false,
             progress_callback
           });
           processor = await AutoProcessor.from_pretrained('Xenova/modnet');
         }
 
+        const niceNames = { rmbg14_fp32: 'RMBG-1.4 FP32', modnet_fp32: 'MODNet FP32', rmbg14_q8: 'RMBG-1.4 경량' };
         aiCache.models[modelKey] = { model, processor };
-        el.aiModelStatusText.textContent = `✓ 모델 로드 완료 (${modelKey === 'rmbg14' ? 'RMBG-1.4' : 'MODNet'} · 즉시 처리)`;
+        el.aiModelStatusText.textContent = `✓ 모델 로드 완료 (${niceNames[modelKey] || modelKey} · 즉시 처리)`;
         return aiCache.models[modelKey];
       }
 
@@ -2537,17 +2991,12 @@
         const mw = dims[dims.length - 1];
         const maskFloat = outTensor.data;
 
-        onProgress?.('마스크 정밀 합성 중...', 82);
+        onProgress?.('마스크 구멍 메우기 · 노이즈 제거 중...', 76);
 
-        const maskCanvas = document.createElement('canvas');
-        maskCanvas.width = mw;
-        maskCanvas.height = mh;
-        const maskCtx = maskCanvas.getContext('2d');
-        const maskImgData = maskCtx.createImageData(mw, mh);
-        const md = maskImgData.data;
-
+        // Convert predicted float mask to Uint8Array (with edge refinement)
+        const alphaSmall = new Uint8Array(mw * mh);
         const refine = state.aiEdgeRefine / 100;
-        const lowCut = refine * 0.28;
+        const lowCut = refine * 0.30;
         const highCut = 1 - refine * 0.22;
         const span = Math.max(0.05, highCut - lowCut);
 
@@ -2558,12 +3007,24 @@
           if (refine > 0) {
             v = Math.max(0, Math.min(1, (v - lowCut) / span));
           }
-          const a = Math.round(v * 255);
+          alphaSmall[i] = Math.round(v * 255);
+        }
+
+        // Run fast 1024px connected-component hole filling & background speckle removal!
+        refineAlphaMask(alphaSmall, mw, mh);
+
+        onProgress?.('마스크 정밀 합성 및 색번짐 보정 중...', 86);
+
+        const maskCanvas = document.createElement('canvas');
+        maskCanvas.width = mw;
+        maskCanvas.height = mh;
+        const maskCtx = maskCanvas.getContext('2d');
+        const maskImgData = maskCtx.createImageData(mw, mh);
+        const md = maskImgData.data;
+        for (let i = 0; i < mw * mh; i++) {
+          const a = alphaSmall[i];
           const p = i * 4;
-          md[p] = a;
-          md[p + 1] = a;
-          md[p + 2] = a;
-          md[p + 3] = 255;
+          md[p] = a; md[p + 1] = a; md[p + 2] = a; md[p + 3] = 255;
         }
         maskCtx.putImageData(maskImgData, 0, 0);
 
@@ -2579,7 +3040,7 @@
         const fullMaskData = fullMaskCtx.getImageData(0, 0, sw, sh).data;
         fullMaskCanvas.width = 0; fullMaskCanvas.height = 0;
 
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
         const srcImgData = ctx.getImageData(0, 0, sw, sh);
         const sd = srcImgData.data;
         for (let i = 0; i < sd.length; i += 4) {
@@ -2587,6 +3048,7 @@
           sd[i + 3] = Math.round((sd[i + 3] * ma) / 255);
         }
         ctx.putImageData(srcImgData, 0, 0);
+        defringeCanvas(canvas);
       }
 
       // ================================================================
@@ -3451,7 +3913,7 @@
         job.origWidth = sw;
         job.origHeight = sh;
 
-        const workCanvas = document.createElement('canvas');
+        let workCanvas = document.createElement('canvas');
         workCanvas.width = sw;
         workCanvas.height = sh;
         const workCtx = workCanvas.getContext('2d', { willReadFrequently: true });
@@ -3477,14 +3939,24 @@
               updateJobCardDOM(job);
             });
           } else if (state.bgRemoveMode === 'solid') {
-            job.statusText = '단색 배경 제거 중...';
+            job.statusText = '단색 배경 제거 및 구멍·테두리 보정 중...';
             job.progress = 42;
             updateJobCardDOM(job);
             await new Promise(r => setTimeout(r, 15));
             removeSolidBackground(workCanvas);
           }
 
-          const { dw, dh, cappedReason } = computeTargetDims(sw, sh);
+          if (state.trimEnabled) {
+            job.statusText = '여백 자동 자르기 (Trim) 중...';
+            job.progress = 52;
+            updateJobCardDOM(job);
+            await new Promise(r => setTimeout(r, 10));
+            workCanvas = trimCanvas(workCanvas);
+          }
+
+          const curW = workCanvas.width;
+          const curH = workCanvas.height;
+          const { dw, dh, cappedReason } = computeTargetDims(curW, curH);
           if (cappedReason) {
             toast(`${job.name}: ${cappedReason}으로 인해 ${dw}×${dh}로 자동 조정되었습니다.`, 'info');
           }
@@ -3492,8 +3964,8 @@
           const outPixels = dw * dh;
           const hasFilters = state.sharpen > 0 || state.denoise > 0 || state.clarity > 0;
           const useLanczosWorker =
-            (state.algo === 'lanczos3' && (dw !== sw || dh !== sh)) ||
-            (state.algo === 'smart' && (dw !== sw || dh !== sh) && outPixels <= WORKER_LANCZOS_LIMIT_PIXELS);
+            (state.algo === 'lanczos3' && (dw !== curW || dh !== curH)) ||
+            (state.algo === 'smart' && (dw !== curW || dh !== curH) && outPixels <= WORKER_LANCZOS_LIMIT_PIXELS);
 
           const outCanvas = document.createElement('canvas');
           outCanvas.width = dw;
@@ -3505,14 +3977,14 @@
           if (useLanczosWorker || (hasFilters && outPixels <= 70_000_000)) {
             try {
               const doLanczos = useLanczosWorker;
-              const ww = doLanczos ? sw : dw;
-              const wh = doLanczos ? sh : dh;
+              const ww = doLanczos ? curW : dw;
+              const wh = doLanczos ? curH : dh;
 
               const tmpCanvas = document.createElement('canvas');
               tmpCanvas.width = ww;
               tmpCanvas.height = wh;
               const tmpCtx = tmpCanvas.getContext('2d');
-              drawMultistepCanvas(workCanvas, sw, sh, ww, wh, tmpCtx, state.format, state.bgColor, state.algo === 'nearest');
+              drawMultistepCanvas(workCanvas, curW, curH, ww, wh, tmpCtx, state.format, state.bgColor, state.algo === 'nearest');
 
               const imgData = tmpCtx.getImageData(0, 0, ww, wh);
               tmpCanvas.width = 0; tmpCanvas.height = 0;
@@ -3533,7 +4005,7 @@
                 denoise: state.denoise,
                 clarity: state.clarity
               }, (p) => {
-                job.progress = Math.max(55, Math.min(92, 50 + Math.round(p * 0.45)));
+                job.progress = Math.max(58, Math.min(92, 54 + Math.round(p * 0.42)));
                 job.statusText = `업스케일/필터 처리 중 (${dw}×${dh})... ${job.progress}%`;
                 updateJobCardDOM(job);
               });
@@ -3548,12 +4020,12 @@
           }
 
           if (!workerDone) {
-            job.statusText = (dw !== sw || dh !== sh)
+            job.statusText = (dw !== curW || dh !== curH)
               ? `고속 다단계 업스케일 중 (${dw}×${dh})...`
               : `렌더링 중 (${dw}×${dh})...`;
             job.progress = 85;
             updateJobCardDOM(job);
-            drawMultistepCanvas(workCanvas, sw, sh, dw, dh, outCtx, state.format, state.bgColor, state.algo === 'nearest');
+            drawMultistepCanvas(workCanvas, curW, curH, dw, dh, outCtx, state.format, state.bgColor, state.algo === 'nearest');
           }
 
           job.statusText = `파일 인코딩 중 (${dw}×${dh})...`;
@@ -3798,7 +4270,9 @@
             if (job.outBlob && !job.needsReconvert) {
               dimHtml = `<span class="dim-highlight">${job.origWidth}×${job.origHeight} → ${job.outWidth}×${job.outHeight}</span>`;
             } else {
-              dimHtml = `<span class="dim-preview">${job.origWidth}×${job.origHeight} → ${target.dw}×${target.dh} (예정)</span>`;
+              dimHtml = state.trimEnabled
+                ? `<span class="dim-preview">${job.origWidth}×${job.origHeight} → Trim 후 ${state.scale}x (예정)</span>`
+                : `<span class="dim-preview">${job.origWidth}×${job.origHeight} → ${target.dw}×${target.dh} (예정)</span>`;
             }
           } else if (state.scale > 1) {
             dimHtml = `<span class="dim-preview">${state.scale}x 업스케일 예정</span>`;
